@@ -19,57 +19,59 @@ void main() {
   // PIN que no corresponde a ninguna cuenta de demostración.
   const pinMalo = '9999';
 
-  ResultadoAcceso fallar(String identificador) =>
-      auth.verificar(identificador, pinMalo);
+  ResultadoAcceso fallar(String nombreUsuario) =>
+      auth.verificar(nombreUsuario, pinMalo);
 
   group('Inicio de sesión', () {
-    test('acepta identificador de empleado y PIN correctos', () {
-      final resultado = auth.iniciarSesion('EMP-001', '1234');
+    test('acepta nombre de usuario y PIN de cuatro dígitos', () {
+      final resultado = auth.iniciarSesion('urielrg', '1234');
       expect(resultado.exitoso, isTrue);
       expect(resultado.usuario?.nombre, 'Uriel Ramírez');
-      expect(auth.usuarioActual?.id, 'EMP-001');
+      expect(auth.usuarioActual?.nombreUsuario, 'urielrg');
     });
 
-    test('acepta el NIF y el nombre, sin distinguir mayúsculas ni espacios', () {
-      expect(auth.verificar('emp-001', '1234').exitoso, isTrue);
-      expect(auth.verificar('  DEMO-NIF-001  ', '1234').exitoso, isTrue);
-      expect(auth.verificar('uriel ramírez', '1234').exitoso, isTrue);
+    test('normaliza mayúsculas y espacios del nombre de usuario', () {
+      expect(auth.verificar('  URIEL.RAMIREZ ', '1234').exitoso, isTrue);
+      expect(auth.verificar('Uriel Ramírez', '1234').exitoso, isFalse);
     });
 
     test('el PIN sí distingue entre cuentas', () {
-      expect(auth.verificar('EMP-001', '5678').exitoso, isFalse);
-      expect(auth.verificar('EMP-002', '5678').exitoso, isTrue);
+      expect(auth.verificar('urielrg', '5678').exitoso, isFalse);
+      expect(auth.verificar('juan.gonzalez', '5678').exitoso, isTrue);
     });
 
     test('devuelve el rol correcto para cada cuenta', () {
-      expect(auth.verificar('EMP-001', '1234').usuario?.rol, RolUsuario.central);
-      final campo = auth.verificar('EMP-002', '5678').usuario;
+      expect(
+        auth.verificar('urielrg', '1234').usuario?.rol,
+        RolUsuario.central,
+      );
+      final campo = auth.verificar('juan.gonzalez', '5678').usuario;
       expect(campo?.rol, RolUsuario.campo);
       expect(campo?.unidad, 'BYP01');
       expect(campo?.canTakeService(), isTrue);
     });
 
     test('verificar no abre sesión; iniciarSesion sí', () {
-      auth.verificar('EMP-001', '1234');
+      auth.verificar('urielrg', '1234');
       expect(auth.usuarioActual, isNull);
-      auth.iniciarSesion('EMP-001', '1234');
+      auth.iniciarSesion('urielrg', '1234');
       expect(auth.usuarioActual, isNotNull);
     });
 
     test('un intento fallido no abre sesión', () {
-      final resultado = auth.iniciarSesion('EMP-001', pinMalo);
+      final resultado = auth.iniciarSesion('urielrg', pinMalo);
       expect(resultado.exitoso, isFalse);
       expect(auth.usuarioActual, isNull);
     });
 
     test('rechaza campos vacíos sin contarlos como intento', () {
       expect(auth.verificar('', '1234').mensaje, contains('Ingresa'));
-      expect(auth.verificar('EMP-001', '').mensaje, contains('Ingresa'));
-      expect(fallar('EMP-001').mensaje, contains('Te quedan 2'));
+      expect(auth.verificar('urielrg', '').mensaje, contains('Ingresa'));
+      expect(fallar('urielrg').mensaje, contains('Te quedan 2'));
     });
 
     test('solo permite el acceso a usuarios activos', () {
-      final resultado = auth.iniciarSesion('EMP-004', '0000');
+      final resultado = auth.iniciarSesion('carlos.mendez', '0000');
       expect(resultado.exitoso, isFalse);
       expect(resultado.mensaje, contains('desactivada'));
       expect(auth.usuarioActual, isNull);
@@ -78,7 +80,7 @@ void main() {
     test('avisa a los listeners al iniciar y cerrar sesión', () {
       var avisos = 0;
       auth.addListener(() => avisos++);
-      auth.iniciarSesion('EMP-001', '1234');
+      auth.iniciarSesion('urielrg', '1234');
       auth.cerrarSesion();
       expect(avisos, 2);
     });
@@ -86,23 +88,23 @@ void main() {
 
   group('Límite de intentos y bloqueo temporal', () {
     test('cuenta los intentos restantes', () {
-      expect(fallar('EMP-001').mensaje, contains('Te quedan 2 intentos'));
-      expect(fallar('EMP-001').mensaje, contains('Te quedan 1 intento.'));
+      expect(fallar('urielrg').mensaje, contains('Te quedan 2 intentos'));
+      expect(fallar('urielrg').mensaje, contains('Te quedan 1 intento.'));
     });
 
     test('bloquea al tercer intento fallido', () {
-      fallar('EMP-001');
-      fallar('EMP-001');
-      final tercero = fallar('EMP-001');
+      fallar('urielrg');
+      fallar('urielrg');
+      final tercero = fallar('urielrg');
       expect(tercero.exitoso, isFalse);
       expect(tercero.mensaje, contains('bloqueado'));
     });
 
     test('durante el bloqueo rechaza incluso el PIN correcto', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
-      final resultado = auth.iniciarSesion('EMP-001', '1234');
+      final resultado = auth.iniciarSesion('urielrg', '1234');
       expect(resultado.exitoso, isFalse);
       expect(resultado.mensaje, contains('Intenta de nuevo'));
       expect(auth.usuarioActual, isNull);
@@ -110,45 +112,44 @@ void main() {
 
     test('informa cuántos segundos faltan', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
       ahora = ahora.add(const Duration(seconds: 10));
-      expect(auth.verificar('EMP-001', '1234').mensaje, contains('20 s'));
+      expect(auth.verificar('urielrg', '1234').mensaje, contains('20 s'));
     });
 
     test('sigue bloqueado hasta que se cumple el tiempo', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
       ahora = ahora.add(const Duration(seconds: 29));
-      expect(auth.verificar('EMP-001', '1234').exitoso, isFalse);
+      expect(auth.verificar('urielrg', '1234').exitoso, isFalse);
     });
 
     test('se desbloquea al terminar el tiempo y reinicia los intentos', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
       ahora = ahora.add(const Duration(seconds: 31));
-      expect(auth.verificar('EMP-001', '1234').exitoso, isTrue);
-
-      expect(fallar('EMP-001').mensaje, contains('Te quedan 2'));
+      expect(auth.verificar('urielrg', '1234').exitoso, isTrue);
+      expect(fallar('urielrg').mensaje, contains('Te quedan 2'));
     });
 
     test('un acierto reinicia el contador de fallos', () {
-      fallar('EMP-001');
-      fallar('EMP-001');
-      expect(auth.verificar('EMP-001', '1234').exitoso, isTrue);
-      expect(fallar('EMP-001').mensaje, contains('Te quedan 2'));
+      fallar('urielrg');
+      fallar('urielrg');
+      expect(auth.verificar('urielrg', '1234').exitoso, isTrue);
+      expect(fallar('urielrg').mensaje, contains('Te quedan 2'));
     });
 
     test('el bloqueo de una cuenta no afecta a las demás', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
-      expect(auth.verificar('EMP-002', '5678').exitoso, isTrue);
+      expect(auth.verificar('juan.gonzalez', '5678').exitoso, isTrue);
     });
 
-    test('también limita los intentos con identificadores inexistentes', () {
+    test('también limita intentos con nombres de usuario desconocidos', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
         fallar('nadie');
       }
@@ -156,7 +157,7 @@ void main() {
     });
 
     test('no revela si la cuenta existe', () {
-      final conocida = fallar('EMP-001').mensaje;
+      final conocida = fallar('urielrg').mensaje;
       final desconocida = fallar('no-existe').mensaje;
       expect(desconocida, conocida);
     });
@@ -164,7 +165,7 @@ void main() {
 
   group('Cierre de sesión', () {
     test('limpia el usuario actual y lo registra', () {
-      auth.iniciarSesion('EMP-002', '5678');
+      auth.iniciarSesion('juan.gonzalez', '5678');
       auth.cerrarSesion();
 
       expect(auth.usuarioActual, isNull);
@@ -187,13 +188,13 @@ void main() {
     late Usuario campo;
 
     setUp(() {
-      campo = auth.verificar('EMP-002', '5678').usuario!;
+      campo = auth.verificar('juan.gonzalez', '5678').usuario!;
     });
 
     test('guarda el PIN nuevo y deja de aceptar el anterior', () {
       expect(auth.cambiarPin(campo, '8765'), isNull);
-      expect(auth.verificar('EMP-002', '5678').exitoso, isFalse);
-      expect(auth.verificar('EMP-002', '8765').exitoso, isTrue);
+      expect(auth.verificar('juan.gonzalez', '5678').exitoso, isFalse);
+      expect(auth.verificar('juan.gonzalez', '8765').exitoso, isTrue);
     });
 
     test('lo registra en la bitácora', () {
@@ -205,16 +206,19 @@ void main() {
     });
 
     test('rechaza un PIN demasiado corto', () {
-      expect(auth.cambiarPin(campo, '12'), contains('entre 4 y 8'));
+      expect(auth.cambiarPin(campo, '123'), contains('exactamente 4 dígitos'));
     });
 
     test('rechaza un PIN demasiado largo', () {
-      expect(auth.cambiarPin(campo, '123456789'), contains('entre 4 y 8'));
+      expect(
+        auth.cambiarPin(campo, '12345'),
+        contains('exactamente 4 dígitos'),
+      );
     });
 
     test('rechaza un PIN con letras o símbolos', () {
-      expect(auth.cambiarPin(campo, 'abcd'), contains('números'));
-      expect(auth.cambiarPin(campo, '12 4'), contains('números'));
+      expect(auth.cambiarPin(campo, 'abcd'), contains('exactamente 4 dígitos'));
+      expect(auth.cambiarPin(campo, '12 4'), contains('exactamente 4 dígitos'));
     });
 
     test('rechaza repetir el PIN actual', () {
@@ -223,14 +227,14 @@ void main() {
 
     test('un cambio rechazado no altera el PIN', () {
       auth.cambiarPin(campo, '12');
-      expect(auth.verificar('EMP-002', '5678').exitoso, isTrue);
+      expect(auth.verificar('juan.gonzalez', '5678').exitoso, isTrue);
     });
   });
 
   group('Bitácora de accesos', () {
     test('registra cada intento fallido con su número', () {
-      fallar('EMP-001');
-      fallar('EMP-001');
+      fallar('urielrg');
+      fallar('urielrg');
 
       final detalles = bitacora.entradas
           .where((e) => e.accion == AccionBitacora.intentoFallido)
@@ -241,7 +245,7 @@ void main() {
 
     test('registra el bloqueo temporal', () {
       for (var i = 0; i < Autenticacion.maxIntentos; i++) {
-        fallar('EMP-001');
+        fallar('urielrg');
       }
       expect(
         bitacora.entradas.map((e) => e.accion),
@@ -250,7 +254,7 @@ void main() {
     });
 
     test('registra el inicio de sesión con el rol', () {
-      auth.iniciarSesion('EMP-002', '5678');
+      auth.iniciarSesion('juan.gonzalez', '5678');
       final entrada = bitacora.entradas.single;
       expect(entrada.accion, AccionBitacora.inicioSesion);
       expect(entrada.usuario, 'Juan González');
@@ -258,8 +262,8 @@ void main() {
     });
 
     test('nunca guarda el PIN en la bitácora', () {
-      fallar('EMP-001');
-      auth.iniciarSesion('EMP-001', '1234');
+      fallar('urielrg');
+      auth.iniciarSesion('urielrg', '1234');
       auth.cambiarPin(auth.usuarioActual!, '4321');
       auth.cerrarSesion();
 
@@ -271,9 +275,12 @@ void main() {
       }
     });
 
-    test('los fallos de cuentas inexistentes quedan atribuidos al texto escrito', () {
-      fallar('intruso');
-      expect(bitacora.entradas.single.usuario, 'intruso');
-    });
+    test(
+      'los fallos de cuentas inexistentes quedan atribuidos al texto escrito',
+      () {
+        fallar('intruso');
+        expect(bitacora.entradas.single.usuario, 'intruso');
+      },
+    );
   });
 }

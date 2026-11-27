@@ -50,7 +50,9 @@ class CampoTextoSire extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final String? valorInicial;
   final String? hintText;
+  final FocusNode? focusNode;
   final bool ocultarTexto;
+  final bool habilitado;
   final String? etiqueta;
   final FormFieldValidator<String>? validator;
   final TextInputType keyboardType;
@@ -64,7 +66,9 @@ class CampoTextoSire extends StatelessWidget {
     this.onChanged,
     this.valorInicial,
     this.hintText,
+    this.focusNode,
     this.ocultarTexto = false,
+    this.habilitado = true,
     this.etiqueta,
     this.validator,
     this.keyboardType = TextInputType.text,
@@ -78,17 +82,24 @@ class CampoTextoSire extends StatelessWidget {
     return TextFormField(
       key: fieldKey,
       controller: controller,
+      focusNode: focusNode,
       initialValue: controller == null ? valorInicial : null,
       onChanged: onChanged,
       obscureText: ocultarTexto,
+      enabled: habilitado,
       validator: validator,
       keyboardType: keyboardType,
       maxLines: maxLines,
       inputFormatters: inputFormatters,
-      style: const TextStyle(fontSize: 18, color: ColoresApp.tinta),
+      style: TextStyle(
+        fontSize: 18,
+        color: habilitado ? ColoresApp.tinta : Colors.black38,
+      ),
       decoration: InputDecoration(
         hintText: hintText,
         isDense: true,
+        filled: !habilitado,
+        fillColor: habilitado ? null : Colors.white,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -113,14 +124,76 @@ class CampoTextoSire extends StatelessWidget {
                   ),
                 ),
               ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.linea),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.linea, width: 1),
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: ColoresApp.linea, width: 2),
+          borderSide: const BorderSide(color: ColoresApp.linea, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: ColoresApp.azulMarino, width: 2),
+          borderSide: const BorderSide(
+            color: ColoresApp.azulMarino,
+            width: 1.5,
+          ),
         ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
+        ),
+      ),
+    );
+  }
+}
+
+/// Agrupa visualmente un campo con la casilla que describe su estado.
+class BloqueCampoConCasilla extends StatelessWidget {
+  const BloqueCampoConCasilla({
+    super.key,
+    required this.contenido,
+    required this.textoCasilla,
+    required this.seleccionado,
+    required this.alCambiar,
+  });
+
+  final Widget contenido;
+  final String textoCasilla;
+  final bool seleccionado;
+  final ValueChanged<bool> alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      decoration: BoxDecoration(
+        color: ColoresApp.fondo,
+        border: Border.all(color: ColoresApp.linea),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          contenido,
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(textoCasilla),
+            value: seleccionado,
+            controlAffinity: ListTileControlAffinity.leading,
+            onChanged: (valor) {
+              if (valor != null) alCambiar(valor);
+            },
+          ),
+        ],
       ),
     );
   }

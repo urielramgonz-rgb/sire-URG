@@ -8,31 +8,35 @@ import 'package:sire/modelos/usuario.dart';
 final DateTime horaBase = DateTime(2026, 11, 4, 10, 0);
 
 const usuarioCampo = Usuario(
-  id: 'T-CAMPO',
-  nif: 'T-NIF-CAMPO',
+  nombreUsuario: 'campo.uno',
+  correoElectronico: 'campo.uno@example.test',
+  telefono: '5550000011',
   nombre: 'Campo Uno',
   rol: RolUsuario.campo,
   unidad: 'BYP01',
 );
 
 const usuarioOtraUnidad = Usuario(
-  id: 'T-OTRA',
-  nif: 'T-NIF-OTRA',
+  nombreUsuario: 'campo.dos',
+  correoElectronico: 'campo.dos@example.test',
+  telefono: '5550000012',
   nombre: 'Campo Dos',
   rol: RolUsuario.campo,
   unidad: 'BYP02',
 );
 
 const usuarioCentral = Usuario(
-  id: 'T-CENTRAL',
-  nif: 'T-NIF-CENTRAL',
+  nombreUsuario: 'central.uno',
+  correoElectronico: 'central.uno@example.test',
+  telefono: '5550000013',
   nombre: 'Central Uno',
   rol: RolUsuario.central,
 );
 
 const usuarioInactivo = Usuario(
-  id: 'T-INACTIVO',
-  nif: 'T-NIF-INACTIVO',
+  nombreUsuario: 'campo.inactivo',
+  correoElectronico: 'campo.inactivo@example.test',
+  telefono: '5550000014',
   nombre: 'Campo Inactivo',
   rol: RolUsuario.campo,
   unidad: 'BYP01',

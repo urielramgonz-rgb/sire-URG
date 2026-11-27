@@ -4,6 +4,7 @@ enum AccionBitacora {
   intentoFallido('Intento de acceso fallido'),
   bloqueoTemporal('Bloqueo temporal de acceso'),
   cierreSesion('Cierre de sesión'),
+  registroCuenta('Registro de cuenta'),
   cambioPin('Cambio de PIN'),
   altaServicio('Alta de servicio'),
   tiempoRegistrado('Tiempo registrado'),

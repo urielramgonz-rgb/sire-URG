@@ -119,6 +119,7 @@ class BotonSire extends StatelessWidget {
   final String? subEtiqueta;
   final VoidCallback? alPresionar;
   final Color color;
+  final IconData? icono;
   final bool conBorde;
   final double altura;
   final double tamanoFuente;
@@ -129,6 +130,7 @@ class BotonSire extends StatelessWidget {
     this.subEtiqueta,
     this.alPresionar,
     this.color = ColoresApp.azulMarino,
+    this.icono,
     this.conBorde = false,
     this.altura = 58,
     this.tamanoFuente = 17,
@@ -141,25 +143,38 @@ class BotonSire extends StatelessWidget {
       textAlign: TextAlign.center,
       style: TextStyle(fontSize: tamanoFuente, fontWeight: FontWeight.bold),
     );
+    final contenidoEtiqueta = icono == null
+        ? textoEtiqueta
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 18),
+              const SizedBox(width: 8),
+              Flexible(child: textoEtiqueta),
+            ],
+          );
 
     return ElevatedButton(
       onPressed: alPresionar,
       style: ElevatedButton.styleFrom(
         backgroundColor: conBorde ? Colors.white : color,
         foregroundColor: conBorde ? color : Colors.white,
-        disabledBackgroundColor: const Color(0xFFDDE3E6),
-        disabledForegroundColor: const Color(0xFF8A979F),
+        disabledBackgroundColor: conBorde
+            ? Colors.white
+            : const Color(0xFFDDE3E6),
+        disabledForegroundColor: conBorde ? color : const Color(0xFF8A979F),
         elevation: 0,
         minimumSize: Size.fromHeight(altura),
         side: conBorde ? BorderSide(color: color, width: 2) : null,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: subEtiqueta == null
-          ? textoEtiqueta
+          ? contenidoEtiqueta
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                textoEtiqueta,
+                contenidoEtiqueta,
                 const SizedBox(height: 6),
                 Text(
                   subEtiqueta!,

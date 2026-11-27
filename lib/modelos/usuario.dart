@@ -8,21 +8,25 @@ enum RolUsuario {
   final String etiqueta;
 }
 
-/// Cuenta de acceso a la aplicación.
+/// Cuenta local de demostración.
 class Usuario {
   const Usuario({
-    required this.id,
-    required this.nif,
+    required this.nombreUsuario,
+    required this.correoElectronico,
+    required this.telefono,
     required this.nombre,
     required this.rol,
     this.unidad,
     this.activo = true,
   });
 
-  /// Identificador de empleado.
-  final String id;
-  final String nif;
+  /// Nombre completo de la persona.
   final String nombre;
+
+  /// Nombre único que se utiliza para iniciar sesión.
+  final String nombreUsuario;
+  final String correoElectronico;
+  final String telefono;
   final RolUsuario rol;
 
   /// Unidad asignada (solo personal de Campo).
@@ -31,14 +35,9 @@ class Usuario {
 
   static String normalizar(String texto) => texto.trim().toLowerCase();
 
-  /// Acepta identificador de empleado, NIF o nombre completo.
-  bool coincideCon(String entrada) {
-    final buscado = normalizar(entrada);
-    if (buscado.isEmpty) return false;
-    return normalizar(id) == buscado ||
-        normalizar(nif) == buscado ||
-        normalizar(nombre) == buscado;
-  }
+  /// El acceso se realiza únicamente con el nombre de usuario.
+  bool coincideCon(String entrada) =>
+      normalizar(nombreUsuario) == normalizar(entrada);
 
   /// Indica si el usuario puede recibir y atender servicios.
   bool canTakeService() => activo && rol == RolUsuario.campo && unidad != null;

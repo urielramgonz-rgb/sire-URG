@@ -54,8 +54,6 @@ class PantallaBitacora extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const EtiquetaRol.central(),
-                        const SizedBox(height: 16),
                         _TarjetaResumen(reporte: actual),
                         const SizedBox(height: 20),
                         const EtiquetaSeccion('CRONOLOGÍA (tiempo real)'),

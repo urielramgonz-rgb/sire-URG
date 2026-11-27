@@ -31,7 +31,8 @@ class _PantallaSeguridadState extends State<PantallaSeguridad> {
   void initState() {
     super.initState();
     if (widget.sesionActiva) {
-      _usuarioController.text = Autenticacion.instancia.usuarioActual?.id ?? '';
+      _usuarioController.text =
+          Autenticacion.instancia.usuarioActual?.nombreUsuario ?? '';
     }
   }
 
@@ -64,8 +65,8 @@ class _PantallaSeguridadState extends State<PantallaSeguridad> {
   void _guardarPin() {
     final usuario = _usuarioVerificado;
     if (usuario == null) return;
-    final nuevo = _pinNuevoController.text.trim();
-    final confirmacion = _confirmarPinController.text.trim();
+    final nuevo = _pinNuevoController.text;
+    final confirmacion = _confirmarPinController.text;
     if (nuevo != confirmacion) {
       _mensaje('Los PIN no coinciden.');
       return;
@@ -138,7 +139,7 @@ class _PantallaSeguridadState extends State<PantallaSeguridad> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _CampoTexto(
-                                etiqueta: 'Identificador de empleado o NIF',
+                                etiqueta: 'Nombre de usuario',
                                 controlador: _usuarioController,
                               ),
                               const SizedBox(height: 12),
@@ -304,8 +305,10 @@ class _CampoPin extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
     controller: controlador,
     obscureText: true,
+    autocorrect: false,
+    enableSuggestions: false,
     keyboardType: TextInputType.number,
-    maxLength: 8,
+    maxLength: Autenticacion.longitudPin,
     decoration: InputDecoration(
       labelText: etiqueta,
       counterText: '',

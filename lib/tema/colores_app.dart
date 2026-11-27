@@ -6,6 +6,7 @@ class ColoresApp {
   ColoresApp._();
 
   static const azulMarino = Color(0xFF0F4761);
+  static const azulPetroleo = Color(0xFF10465F);
   static const tinta = Color(0xFF212B36);
   static const atenuado = Color(0xFF606E78);
   static const linea = Color(0xFFCFD8DC);

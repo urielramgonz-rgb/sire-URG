@@ -5,6 +5,7 @@ import '../modelos/usuario.dart';
 import '../tema/colores_app.dart';
 import 'pantalla_panel_central.dart';
 import 'pantalla_panel_campo.dart';
+import 'pantalla_registro.dart';
 import 'pantalla_seguridad.dart';
 
 class PantallaLogin extends StatefulWidget {
@@ -30,7 +31,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       _usuarioController.text,
       _pinController.text,
     );
-    // El PIN nunca se conserva en pantalla después de intentar acceder.
+    // El PIN nunca se conserva después de intentar acceder.
     _pinController.clear();
 
     final usuario = resultado.usuario;
@@ -66,11 +67,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _EtiquetaCampo('Identificador de empleado o NIF'),
+                    const _EtiquetaCampo('Nombre de usuario'),
                     const SizedBox(height: 8),
                     _CajaEntrada(controlador: _usuarioController),
                     const SizedBox(height: 22),
-                    const _EtiquetaCampo('PIN'),
+                    const _EtiquetaCampo('PIN de 4 dígitos'),
                     const SizedBox(height: 8),
                     _CajaEntrada(
                       controlador: _pinController,
@@ -108,6 +109,34 @@ class _PantallaLoginState extends State<PantallaLogin> {
                       label: const Text('Cambiar PIN'),
                       style: TextButton.styleFrom(
                         foregroundColor: ColoresApp.azulMarino,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const PantallaRegistro(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      label: const Text('CREAR CUENTA'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ColoresApp.azulMarino,
+                        minimumSize: const Size.fromHeight(50),
+                        side: const BorderSide(color: ColoresApp.azulMarino),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Cuentas de demostración: urielrg / 1234 '
+                      'y juan.gonzalez / 5678',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: ColoresApp.atenuado,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -208,10 +237,12 @@ class _CajaEntrada extends StatelessWidget {
       autocorrect: false,
       enableSuggestions: !ocultar,
       keyboardType: ocultar ? TextInputType.number : TextInputType.text,
+      maxLength: ocultar ? 4 : null,
       onSubmitted: alEnviar == null ? null : (_) => alEnviar!(),
       style: const TextStyle(fontSize: 18, color: ColoresApp.tinta),
       decoration: InputDecoration(
         isDense: true,
+        counterText: ocultar ? '' : null,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,

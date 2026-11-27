@@ -37,12 +37,12 @@ class CampoAlerta {
     bool opcional = false,
     bool permiteDesconocido = false,
   }) : this._(
-         id,
-         etiqueta,
-         largo ? TipoCampoAlerta.textoLargo : TipoCampoAlerta.textoCorto,
-         obligatorio: !opcional,
-         permiteDesconocido: permiteDesconocido,
-       );
+        id,
+        etiqueta,
+        largo ? TipoCampoAlerta.textoLargo : TipoCampoAlerta.textoCorto,
+        obligatorio: !opcional,
+        permiteDesconocido: permiteDesconocido,
+      );
 
   const CampoAlerta.seleccion(
     String id,

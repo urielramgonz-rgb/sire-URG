@@ -15,6 +15,16 @@ class SeccionInformacionPersonas extends StatelessWidget {
     required this.respuestaLesionadas,
     required this.cantidadAtrapadas,
     required this.cantidadLesionadas,
+    this.claveCantidadAtrapadas,
+    this.claveCantidadLesionadas,
+    this.focoCantidadAtrapadas,
+    this.focoCantidadLesionadas,
+    this.claveRespuestaAtrapadas,
+    this.claveRespuestaLesionadas,
+    this.anclaRespuestaAtrapadas,
+    this.anclaRespuestaLesionadas,
+    this.anclaCantidadAtrapadas,
+    this.anclaCantidadLesionadas,
     required this.cantidadAtrapadasDesconocida,
     required this.cantidadLesionadasDesconocida,
     required this.alCambiarAtrapadas,
@@ -31,6 +41,16 @@ class SeccionInformacionPersonas extends StatelessWidget {
   final String? respuestaLesionadas;
   final TextEditingController cantidadAtrapadas;
   final TextEditingController cantidadLesionadas;
+  final Key? claveCantidadAtrapadas;
+  final Key? claveCantidadLesionadas;
+  final FocusNode? focoCantidadAtrapadas;
+  final FocusNode? focoCantidadLesionadas;
+  final Key? claveRespuestaAtrapadas;
+  final Key? claveRespuestaLesionadas;
+  final GlobalKey? anclaRespuestaAtrapadas;
+  final GlobalKey? anclaRespuestaLesionadas;
+  final GlobalKey? anclaCantidadAtrapadas;
+  final GlobalKey? anclaCantidadLesionadas;
   final bool cantidadAtrapadasDesconocida;
   final bool cantidadLesionadasDesconocida;
   final ValueChanged<String?> alCambiarAtrapadas;
@@ -64,6 +84,11 @@ class SeccionInformacionPersonas extends StatelessWidget {
             etiquetaCantidad: 'Número aproximado de personas atrapadas',
             respuesta: respuestaAtrapadas,
             controlador: cantidadAtrapadas,
+            claveCantidad: claveCantidadAtrapadas,
+            focoCantidad: focoCantidadAtrapadas,
+            claveRespuesta: claveRespuestaAtrapadas,
+            anclaRespuesta: anclaRespuestaAtrapadas,
+            anclaCantidad: anclaCantidadAtrapadas,
             cantidadDesconocida: cantidadAtrapadasDesconocida,
             alCambiarRespuesta: alCambiarAtrapadas,
             alCambiarCantidadDesconocida: alCambiarDesconocidaAtrapadas,
@@ -75,6 +100,11 @@ class SeccionInformacionPersonas extends StatelessWidget {
             etiquetaCantidad: 'Número aproximado de personas lesionadas',
             respuesta: respuestaLesionadas,
             controlador: cantidadLesionadas,
+            claveCantidad: claveCantidadLesionadas,
+            focoCantidad: focoCantidadLesionadas,
+            claveRespuesta: claveRespuestaLesionadas,
+            anclaRespuesta: anclaRespuestaLesionadas,
+            anclaCantidad: anclaCantidadLesionadas,
             cantidadDesconocida: cantidadLesionadasDesconocida,
             alCambiarRespuesta: alCambiarLesionadas,
             alCambiarCantidadDesconocida: alCambiarDesconocidaLesionadas,
@@ -91,6 +121,11 @@ class _BloquePersonas extends StatelessWidget {
     required this.etiquetaCantidad,
     required this.respuesta,
     required this.controlador,
+    this.claveCantidad,
+    this.focoCantidad,
+    this.claveRespuesta,
+    this.anclaRespuesta,
+    this.anclaCantidad,
     required this.cantidadDesconocida,
     required this.alCambiarRespuesta,
     required this.alCambiarCantidadDesconocida,
@@ -101,6 +136,11 @@ class _BloquePersonas extends StatelessWidget {
   final String etiquetaCantidad;
   final String? respuesta;
   final TextEditingController controlador;
+  final Key? claveCantidad;
+  final FocusNode? focoCantidad;
+  final Key? claveRespuesta;
+  final GlobalKey? anclaRespuesta;
+  final GlobalKey? anclaCantidad;
   final bool cantidadDesconocida;
   final ValueChanged<String?> alCambiarRespuesta;
   final ValueChanged<bool> alCambiarCantidadDesconocida;
@@ -115,46 +155,65 @@ class _BloquePersonas extends StatelessWidget {
         children: [
           EtiquetaCampo(etiqueta),
           const SizedBox(height: 7),
-          DropdownButtonFormField<String>(
-            key: ValueKey('$etiqueta:respuesta'),
-            initialValue: respuesta,
-            decoration: _decoracion(),
-            hint: const Text('Selecciona una opción'),
-            items: const ['Sí', 'No', 'Desconocido']
-                .map(
-                  (opcion) =>
-                      DropdownMenuItem(value: opcion, child: Text(opcion)),
-                )
-                .toList(),
-            validator: (valor) =>
-                valor == null ? 'Selecciona una opción.' : null,
-            onChanged: alCambiarRespuesta,
+          Padding(
+            key: anclaRespuesta,
+            padding: EdgeInsets.zero,
+            child: DropdownButtonFormField<String>(
+              key: claveRespuesta ?? ValueKey('$etiqueta:respuesta'),
+              initialValue: respuesta,
+              decoration: _decoracion(),
+              hint: const Text('Selecciona una opción'),
+              items: const ['Sí', 'No', 'Desconocido']
+                  .map(
+                    (opcion) =>
+                        DropdownMenuItem(value: opcion, child: Text(opcion)),
+                  )
+                  .toList(),
+              validator: (valor) =>
+                  valor == null ? 'Selecciona una opción.' : null,
+              onChanged: alCambiarRespuesta,
+            ),
           ),
           if (respuesta == 'Sí') ...[
             const SizedBox(height: 10),
-            EtiquetaCampo(etiquetaCantidad),
-            const SizedBox(height: 7),
-            TextFormField(
-              key: ValueKey('$etiqueta:cantidad'),
-              controller: controlador,
-              enabled: !cantidadDesconocida,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: false,
-                signed: false,
+            BloqueCampoConCasilla(
+              textoCasilla: 'Cantidad desconocida',
+              seleccionado: cantidadDesconocida,
+              alCambiar: alCambiarCantidadDesconocida,
+              contenido: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  EtiquetaCampo(etiquetaCantidad),
+                  const SizedBox(height: 7),
+                  Padding(
+                    key: anclaCantidad,
+                    padding: EdgeInsets.zero,
+                    child: TextFormField(
+                      key: claveCantidad,
+                      controller: controlador,
+                      focusNode: focoCantidad,
+                      enabled: !cantidadDesconocida,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: false,
+                        signed: false,
+                      ),
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      validator: validador,
+                      decoration: _decoracion().copyWith(
+                        filled: cantidadDesconocida,
+                        fillColor: cantidadDesconocida ? Colors.white : null,
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: ColoresApp.linea,
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: validador,
-              decoration: _decoracion().copyWith(
-                hintText: 'Ingresa una cantidad entera positiva',
-              ),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Cantidad desconocida'),
-              value: cantidadDesconocida,
-              controlAffinity: ListTileControlAffinity.leading,
-              onChanged: (valor) =>
-                  alCambiarCantidadDesconocida(valor ?? false),
             ),
           ],
         ],
@@ -169,11 +228,19 @@ class _BloquePersonas extends StatelessWidget {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: ColoresApp.linea, width: 2),
+        borderSide: const BorderSide(color: ColoresApp.linea, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: ColoresApp.azulMarino, width: 2),
+        borderSide: const BorderSide(color: ColoresApp.azulMarino, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
       ),
     );
   }

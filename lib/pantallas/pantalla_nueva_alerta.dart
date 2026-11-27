@@ -42,10 +42,18 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
   final Map<String, TextEditingController> _controladores = {};
+  final Map<String, FocusNode> _focosCampos = {};
+  final Map<Key, FocusNode> _focosPorClaveCampo = {};
+  final Map<Key, GlobalKey> _anclasPorClaveCampo = {};
   final Map<String, String> _selecciones = {};
   final Map<String, Set<String>> _seleccionesMultiples = {};
   final Map<String, DateTime> _fechasHoras = {};
   final Map<IntegranteApoyo, GlobalKey> _clavesIntegrantesApoyo = {};
+  final _claveTarjetasCategoria = GlobalKey();
+  final _claveSubcategoria = GlobalKey();
+  final _claveSolicitante = GlobalKey();
+  final _claveUnidades = GlobalKey();
+  final _claveConfirmacion = GlobalKey();
   bool _mostrarErrores = false;
   bool _confirmacionMarcada = false;
   int _pasoActual = 0;
@@ -63,12 +71,23 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     return _controladores.putIfAbsent(id, TextEditingController.new);
   }
 
+  FocusNode _foco(String id) {
+    return _focosCampos.putIfAbsent(id, FocusNode.new);
+  }
+
+  GlobalKey _anclaCampo(Key key) {
+    return _anclasPorClaveCampo.putIfAbsent(key, GlobalKey.new);
+  }
+
   String _valor(String id) => _controladores[id]?.text.trim() ?? '';
 
   @override
   void dispose() {
     for (final controlador in _controladores.values) {
       controlador.dispose();
+    }
+    for (final foco in _focosCampos.values) {
+      foco.dispose();
     }
     _scrollController.dispose();
     super.dispose();
@@ -93,7 +112,13 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
-                      child: Form(key: _formKey, child: _contenidoPaso()),
+                      child: Form(
+                        key: _formKey,
+                        autovalidateMode: _mostrarErrores
+                            ? AutovalidateMode.onUserInteraction
+                            : AutovalidateMode.disabled,
+                        child: _contenidoPaso(),
+                      ),
                     ),
                   ),
                 ),
@@ -252,6 +277,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     TripulacionUnidad tripulacion,
   ) {
     final clave = identityHashCode(integrante);
+    final claveRango = ValueKey('apoyo_rango:$unidad:$clave');
     return Container(
       key: _clavesIntegrantesApoyo.putIfAbsent(integrante, GlobalKey.new),
       margin: const EdgeInsets.only(bottom: 12),
@@ -297,13 +323,13 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           _campoConEtiqueta(
             'Rango o función',
             DropdownButtonFormField<String>(
-              key: ValueKey('apoyo_rango:$unidad:$clave'),
+              key: claveRango,
               initialValue: integrante.rangoFuncion,
               isExpanded: true,
               decoration: _decoracionCampo(),
-              hint: const Text('Selecciona un rango o función'),
+              hint: const Text('Selecciona una opción'),
               validator: (valor) =>
-                  valor == null ? 'Selecciona un rango o función.' : null,
+                  valor == null ? 'Selecciona una opción.' : null,
               items: _rangosApoyo
                   .map(
                     (rango) => DropdownMenuItem<String>(
@@ -318,6 +344,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
               },
             ),
             requerido: true,
+            claveAncla: _anclaCampo(claveRango),
           ),
         ],
       ),
@@ -408,33 +435,34 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     switch (campo.tipo) {
       case TipoCampoAlerta.textoCorto:
       case TipoCampoAlerta.textoLargo:
+        final desconocido = _selecciones['$id:desconocido'] == 'Sí';
         final editor = _campoTexto(
           id: id,
           etiqueta: campo.etiqueta,
-          sugerencia: campo.permiteDesconocido
-              ? 'Ingresa el dato si se conoce'
-              : 'Escribe aquí',
           requerido: campo.obligatorio,
           multilinea: campo.tipo == TipoCampoAlerta.textoLargo,
+          habilitado: !desconocido,
+          espacioInferior: campo.permiteDesconocido ? 0 : 14,
           validator: (valor) => _validarTexto(campo, valor),
         );
         if (!campo.permiteDesconocido) return editor;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            editor,
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: BloqueCampoConCasilla(
+            contenido: editor,
+            textoCasilla: 'Dato desconocido',
+            seleccionado: desconocido,
+            alCambiar: (valor) {
+              setState(() {
+                _selecciones['$id:desconocido'] = valor ? 'Sí' : 'No';
+                if (valor) {
                   _controlador(id).text = 'Desconocido';
-                  setState(() {});
-                },
-                icon: const Icon(Icons.help_outline, size: 18),
-                label: const Text('Marcar como desconocido'),
-              ),
-            ),
-          ],
+                } else {
+                  _controlador(id).clear();
+                }
+              });
+            },
+          ),
         );
       case TipoCampoAlerta.seleccion:
         return _campoSeleccion(campo, id);
@@ -452,7 +480,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   String? _validarTexto(CampoAlerta campo, String? valor) {
     if (!campo.obligatorio) return null;
     return valor == null || valor.trim().isEmpty
-        ? 'Completa este campo o marca “Desconocido” si corresponde.'
+        ? 'Completa este campo.'
         : null;
   }
 
@@ -473,10 +501,12 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     FormFieldValidator<String>? validator,
     ValueChanged<String?>? alCambiar,
   }) {
+    final clave = ValueKey(id);
+    final ancla = _anclaCampo(clave);
     return _campoConEtiqueta(
       etiqueta,
       DropdownButtonFormField<String>(
-        key: ValueKey(id),
+        key: clave,
         initialValue: _selecciones[id],
         isExpanded: true,
         decoration: _decoracionCampo(),
@@ -498,6 +528,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         },
       ),
       requerido: requerido,
+      claveAncla: ancla,
     );
   }
 
@@ -511,7 +542,6 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     final entrada = _campoTexto(
       id: id,
       etiqueta: campo.etiqueta,
-      sugerencia: 'Ingresa una cantidad',
       requerido: campo.obligatorio,
       teclado: TextInputType.numberWithOptions(decimal: campo.decimal),
       sufijo: campo.unidadFija,
@@ -531,7 +561,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           opciones: campo.unidades!,
           requerido: _valor(id).isNotEmpty,
           validator: (valor) => _valor(id).isNotEmpty && valor == null
-              ? 'Selecciona la unidad de la cantidad.'
+              ? 'Selecciona una opción.'
               : null,
         ),
       ],
@@ -541,25 +571,29 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   String? _validarCantidad(CampoAlerta campo, String id, String? valor) {
     final texto = valor?.trim() ?? '';
     if (texto.isEmpty) {
-      return campo.obligatorio ? 'Ingresa una cantidad.' : null;
+      return campo.obligatorio ? 'Completa este campo.' : null;
     }
     final cantidad = num.tryParse(texto);
     if (cantidad == null) return 'Ingresa un número válido.';
     if (cantidad < 0) return 'La cantidad no puede ser negativa.';
     if (campo.unidades != null && _selecciones['$id:unidad'] == null) {
-      return 'Selecciona la unidad de la cantidad.';
+      return 'Selecciona una opción.';
     }
     return null;
   }
 
   Widget _campoSeleccionMultipleLibre(CampoAlerta campo, String id) {
     final idEntrada = '$id:captura';
+    final claveFormulario = ValueKey('$id:form');
+    final ancla = _anclaCampo(claveFormulario);
+    final focoEntrada = _foco(idEntrada);
+    _focosPorClaveCampo[claveFormulario] = focoEntrada;
     return FormField<Set<String>>(
-      key: ValueKey('$id:form'),
+      key: claveFormulario,
       initialValue: Set<String>.of(_seleccionesMultiples[id] ?? const {}),
       validator: (valores) =>
           campo.obligatorio && (valores == null || valores.isEmpty)
-          ? 'Agrega al menos una opción.'
+          ? 'Completa este campo.'
           : null,
       builder: (estado) {
         final opcionesElegidas = _seleccionesMultiples[id] ?? <String>{};
@@ -578,6 +612,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         }
 
         return Padding(
+          key: ancla,
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,10 +624,11 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
                   Expanded(
                     child: TextField(
                       controller: controladorEntrada,
+                      focusNode: focoEntrada,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => agregarValor(),
                       decoration: _decoracionCampo().copyWith(
-                        hintText: 'Escribe un tipo de vehículo',
+                        errorText: estado.errorText,
                       ),
                     ),
                   ),
@@ -620,17 +656,6 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
                   }).toList(),
                 ),
               ],
-              if (estado.errorText != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 12),
-                  child: Text(
-                    estado.errorText!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
             ],
           ),
         );
@@ -643,18 +668,17 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     String id, {
     required bool soloHora,
   }) {
+    final claveFormulario = ValueKey('$id:temporal');
+    final ancla = _anclaCampo(claveFormulario);
     bool completo() => soloHora
         ? _fechasHoras.containsKey(id)
         : _fechasHoras.containsKey('$id:fecha') &&
               _fechasHoras.containsKey('$id:hora');
 
     return FormField<bool>(
-      key: ValueKey('$id:temporal'),
-      validator: (_) => campo.obligatorio && !completo()
-          ? soloHora
-                ? 'Selecciona una hora.'
-                : 'Selecciona la fecha y la hora.'
-          : null,
+      key: claveFormulario,
+      validator: (_) =>
+          campo.obligatorio && !completo() ? 'Completa este campo.' : null,
       builder: (estado) {
         final botonFecha = OutlinedButton.icon(
           onPressed: soloHora
@@ -663,6 +687,13 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
                   await _elegirFecha('$id:fecha');
                   if (mounted) estado.didChange(completo());
                 },
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(
+              color: estado.errorText == null
+                  ? ColoresApp.linea
+                  : ColoresApp.rojo,
+            ),
+          ),
           icon: const Icon(Icons.calendar_today_outlined, size: 18),
           label: Text(
             soloHora
@@ -679,6 +710,13 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
             await _elegirHora(soloHora ? id : '$id:hora');
             if (mounted) estado.didChange(completo());
           },
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(
+              color: estado.errorText == null
+                  ? ColoresApp.linea
+                  : ColoresApp.rojo,
+            ),
+          ),
           icon: const Icon(Icons.access_time, size: 18),
           label: Text(
             soloHora
@@ -721,6 +759,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
             ],
           ),
           requerido: campo.obligatorio,
+          claveAncla: ancla,
         );
       },
     );
@@ -931,21 +970,27 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     return '$hora:$minuto';
   }
 
-  String? Function(String?) _validarObligatorio(String mensaje) {
-    return (valor) => valor == null || valor.trim().isEmpty ? mensaje : null;
+  String? Function(String?) _validarObligatorio() {
+    return (valor) =>
+        valor == null || valor.trim().isEmpty ? 'Completa este campo.' : null;
   }
 
   String? _validarTelefono(String? valor, {required bool requerido}) {
     final texto = valor?.trim() ?? '';
-    if (texto.isEmpty) return requerido ? 'Ingresa el teléfono.' : null;
+    if (texto.isEmpty) return requerido ? 'Completa este campo.' : null;
     final digitos = texto.replaceAll(RegExp(r'\D'), '');
     return digitos.length >= 10 ? null : 'Ingresa un teléfono de 10 dígitos.';
   }
 
-  bool _validarPasoActual() {
-    final formularioValido = _formKey.currentState?.validate() ?? true;
-    if (!formularioValido) return false;
+  String? _validarFolio(String? valor) {
+    final folio = valor?.trim() ?? '';
+    if (folio.isEmpty) return null;
+    return ReportesRepositorio.instancia.contieneFolio(folio)
+        ? 'El folio $folio ya está registrado.'
+        : null;
+  }
 
+  bool _validarPasoActual() {
     switch (_pasoActual) {
       case 0:
         return _categoriaSeleccionada != null &&
@@ -959,14 +1004,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         if (_unidadesSeleccionadas.isEmpty) return false;
         for (final unidad in _unidadesDisponibles) {
           if (!_unidadesSeleccionadas.contains(unidad)) continue;
-          if (_tripulacionDe(unidad).completa) continue;
-          if (_unidadActiva != unidad) {
-            setState(() => _unidadActiva = unidad);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _formKey.currentState?.validate();
-            });
-          }
-          return false;
+          if (!_tripulacionDe(unidad).completa) return false;
         }
         return true;
       case 4:
@@ -976,51 +1014,104 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     }
   }
 
-  String _mensajeValidacionPaso() {
+  BuildContext? _contextoErrorSinCampo() {
     switch (_pasoActual) {
       case 0:
         if (_categoriaSeleccionada == null) {
-          return 'Selecciona una categoría de emergencia.';
+          return _claveTarjetasCategoria.currentContext;
         }
-        return 'Selecciona una subcategoría para continuar.';
-      case 1:
-        return 'Completa los campos obligatorios de esta subcategoría.';
+        if (_subcategoriaSeleccionada == null) {
+          return _claveSubcategoria.currentContext;
+        }
+        return null;
       case 2:
-        if (_tipoSolicitante == null) return 'Selecciona quién reporta.';
-        return 'Revisa el teléfono y la colonia y calle obligatorias.';
+        return _tipoSolicitante == null
+            ? _claveSolicitante.currentContext
+            : null;
       case 3:
-        if (_unidadesSeleccionadas.isEmpty) {
-          return 'Selecciona al menos una unidad.';
-        }
-        return 'Completa el maquinista, el jefe de servicio y los datos de cada integrante agregado en todas las unidades seleccionadas.';
+        return _unidadesSeleccionadas.isEmpty
+            ? _claveUnidades.currentContext
+            : null;
       case 4:
-        return 'Confirma que revisaste los datos.';
+        return !_confirmacionMarcada ? _claveConfirmacion.currentContext : null;
       default:
-        return 'Revisa los datos de este paso.';
+        return null;
     }
   }
 
-  void _avanzar() {
-    setState(() => _mostrarErrores = true);
-    if (!_validarPasoActual()) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_mensajeValidacionPaso())));
+  double _posicionVertical(BuildContext contexto) {
+    final objeto = contexto.findRenderObject();
+    if (objeto is RenderBox && objeto.hasSize) {
+      return objeto.localToGlobal(Offset.zero).dy;
+    }
+    return double.infinity;
+  }
+
+  Future<void> _desplazarAlPrimerCampoInvalido(
+    Set<FormFieldState<Object?>> camposInvalidos,
+  ) async {
+    final destinos = <({BuildContext contexto, FocusNode? foco})>[];
+    for (final campo in camposInvalidos) {
+      if (!campo.mounted) continue;
+      final widgetCampo = campo.widget;
+      final foco = _focosPorClaveCampo[widgetCampo.key];
+      final contexto = _anclasPorClaveCampo[widgetCampo.key]?.currentContext;
+      destinos.add((contexto: contexto ?? campo.context, foco: foco));
+    }
+
+    final contextoPersonalizado = _contextoErrorSinCampo();
+    if (contextoPersonalizado != null && contextoPersonalizado.mounted) {
+      destinos.add((contexto: contextoPersonalizado, foco: null));
+    }
+    if (destinos.isEmpty) return;
+
+    destinos.sort(
+      (a, b) =>
+          _posicionVertical(a.contexto)
+              .compareTo(_posicionVertical(b.contexto)),
+    );
+    final primerDestino = destinos.first;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Scrollable.ensureVisible(
+      primerDestino.contexto,
+      alignment: 0.16,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOutCubic,
+    );
+    if (mounted && primerDestino.contexto.mounted) {
+      primerDestino.foco?.requestFocus();
+    }
+  }
+
+  Future<void> _avanzar() async {
+    setState(() {
+      _mostrarErrores = true;
+      if (_pasoActual == 3 && _unidadesSeleccionadas.isNotEmpty) {
+        for (final unidad in _unidadesDisponibles) {
+          if (_unidadesSeleccionadas.contains(unidad) &&
+              !_tripulacionDe(unidad).completa) {
+            _unidadActiva = unidad;
+            break;
+          }
+        }
+      }
+    });
+
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+
+    final camposInvalidos =
+        _formKey.currentState?.validateGranularly() ??
+        <FormFieldState<Object?>>{};
+    if (camposInvalidos.isNotEmpty || !_validarPasoActual()) {
+      await _desplazarAlPrimerCampoInvalido(camposInvalidos);
       return;
     }
 
     FocusScope.of(context).unfocus();
     if (_pasoActual == _titulosPasos.length - 1) {
-      final folio = _valor('general:folio');
       final repositorio = ReportesRepositorio.instancia;
-      if (folio.isNotEmpty && repositorio.contieneFolio(folio)) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text('El folio $folio ya está registrado.')),
-          );
-        return;
-      }
       final reporte = _crearReporteDesdeFormulario();
       repositorio.agregar(
         reporte,

@@ -22,8 +22,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EtiquetaRol.central(),
-        const SizedBox(height: 18),
         _tituloSeccion(Icons.emergency_outlined, 'Tipo de emergencia'),
         const Text(
           'Selecciona una categoría y después el subtipo del servicio.',
@@ -32,15 +30,30 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         const SizedBox(height: 18),
         const EtiquetaCampo('Categoría'),
         const SizedBox(height: 10),
-        _construirTarjetasCategoria(),
+        Padding(
+          key: _claveTarjetasCategoria,
+          padding: EdgeInsets.zero,
+          child: Container(
+            padding: _mostrarErrores && _categoriaSeleccionada == null
+                ? const EdgeInsets.all(4)
+                : EdgeInsets.zero,
+            decoration: _mostrarErrores && _categoriaSeleccionada == null
+                ? BoxDecoration(
+                    border: Border.all(color: ColoresApp.rojo, width: 1.5),
+                    borderRadius: BorderRadius.circular(14),
+                  )
+                : null,
+            child: _construirTarjetasCategoria(),
+          ),
+        ),
         if (_mostrarErrores && _categoriaSeleccionada == null)
-          _errorSeleccion('Selecciona una categoría para continuar.'),
+          _errorSeleccion('Selecciona una opción.'),
         const SizedBox(height: 18),
         _campoConEtiqueta('Subcategoría', _construirDropdownSubcategoria()),
         if (_mostrarErrores &&
             _categoriaSeleccionada != null &&
             _subcategoriaSeleccionada == null)
-          _errorSeleccion('Selecciona una subcategoría para continuar.'),
+          _errorSeleccion('Selecciona una opción.'),
       ],
     );
   }
@@ -58,15 +71,8 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EtiquetaRol.central(),
-        const SizedBox(height: 18),
         _tituloSeccion(Icons.assignment_outlined, 'Detalles de la emergencia'),
         _ResumenEmergencia(categoria: categoria, subtipo: subtipo),
-        const SizedBox(height: 16),
-        const Text(
-          'Completa los campos obligatorios. Los opcionales pueden quedar vacíos si el dato aún no se conoce.',
-          style: TextStyle(color: ColoresApp.atenuado, height: 1.4),
-        ),
         const SizedBox(height: 16),
         for (final campo in campos)
           categoria == 'INCENDIO' && subtipo == 'Industrial'
@@ -108,10 +114,9 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
           _campoTexto(
             id: especificacion,
             etiqueta: 'Especifique el tipo de instalación',
-            sugerencia: 'Describe el tipo de instalación',
             requerido: true,
             validator: (valor) => valor == null || valor.trim().isEmpty
-                ? 'Especifica el tipo de instalación.'
+                ? 'Completa este campo.'
                 : null,
           ),
       ],
@@ -144,6 +149,18 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       'Industrial',
       'ubicacion_materiales_peligrosos',
     );
+    final claveCantidadAtrapadas = ValueKey('$atrapadas:cantidad');
+    final claveCantidadLesionadas = ValueKey('$lesionadas:cantidad');
+    final claveRespuestaAtrapadas = ValueKey('$atrapadas:respuesta');
+    final claveRespuestaLesionadas = ValueKey('$lesionadas:respuesta');
+    final anclaCantidadAtrapadas = _anclaCampo(claveCantidadAtrapadas);
+    final anclaCantidadLesionadas = _anclaCampo(claveCantidadLesionadas);
+    final anclaRespuestaAtrapadas = _anclaCampo(claveRespuestaAtrapadas);
+    final anclaRespuestaLesionadas = _anclaCampo(claveRespuestaLesionadas);
+    _focosPorClaveCampo[claveCantidadAtrapadas] = _foco('$atrapadas:cantidad');
+    _focosPorClaveCampo[claveCantidadLesionadas] = _foco(
+      '$lesionadas:cantidad',
+    );
     final observaciones = _idCampoEmergencia(
       'INCENDIO',
       'Industrial',
@@ -158,6 +175,16 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         respuestaLesionadas: _selecciones[lesionadas],
         cantidadAtrapadas: _controlador('$atrapadas:cantidad'),
         cantidadLesionadas: _controlador('$lesionadas:cantidad'),
+        claveCantidadAtrapadas: claveCantidadAtrapadas,
+        claveCantidadLesionadas: claveCantidadLesionadas,
+        claveRespuestaAtrapadas: claveRespuestaAtrapadas,
+        claveRespuestaLesionadas: claveRespuestaLesionadas,
+        anclaCantidadAtrapadas: anclaCantidadAtrapadas,
+        anclaCantidadLesionadas: anclaCantidadLesionadas,
+        anclaRespuestaAtrapadas: anclaRespuestaAtrapadas,
+        anclaRespuestaLesionadas: anclaRespuestaLesionadas,
+        focoCantidadAtrapadas: _foco('$atrapadas:cantidad'),
+        focoCantidadLesionadas: _foco('$lesionadas:cantidad'),
         cantidadAtrapadasDesconocida:
             _selecciones['$atrapadas:cantidad_desconocida'] == 'Sí',
         cantidadLesionadasDesconocida:
@@ -200,7 +227,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       _campoTexto(
         id: observaciones,
         etiqueta: 'Observaciones adicionales',
-        sugerencia: 'Información adicional disponible',
         multilinea: true,
       ),
     ];
@@ -211,31 +237,38 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     required String id,
     required String etiqueta,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _campoTexto(
-          id: id,
-          etiqueta: etiqueta,
-          sugerencia: 'Ingresa el dato si se conoce',
-          requerido: true,
-          validator: (valor) =>
-              _selecciones[_idMaterialesPeligrosos] == 'Sí' &&
-                  (valor == null || valor.trim().isEmpty)
-              ? 'Completa el dato o márcalo como desconocido.'
-              : null,
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () =>
-                // ignore: invalid_use_of_protected_member
-                setState(() => _controlador(id).text = 'Desconocido'),
-            icon: const Icon(Icons.help_outline, size: 18),
-            label: const Text('Marcar como desconocido'),
-          ),
-        ),
-      ],
+    final desconocido = _selecciones['$id:desconocido'] == 'Sí';
+    final campo = _campoTexto(
+      id: id,
+      etiqueta: etiqueta,
+      requerido: true,
+      habilitado: !desconocido,
+      espacioInferior: 0,
+      validator: (valor) =>
+          _selecciones[_idMaterialesPeligrosos] == 'Sí' &&
+              (valor == null || valor.trim().isEmpty)
+          ? 'Completa este campo.'
+          : null,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: BloqueCampoConCasilla(
+        contenido: campo,
+        textoCasilla: 'Dato desconocido',
+        seleccionado: desconocido,
+        alCambiar: (valor) {
+          // ignore: invalid_use_of_protected_member
+          setState(() {
+            _selecciones['$id:desconocido'] = valor ? 'Sí' : 'No';
+            if (valor) {
+              _controlador(id).text = 'Desconocido';
+            } else {
+              _controlador(id).clear();
+            }
+          });
+        },
+      ),
     );
   }
 
@@ -272,7 +305,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     if (_selecciones[idDesconocida] == 'Sí') return null;
     final texto = valor?.trim() ?? '';
     if (texto.isEmpty) {
-      return 'Ingresa una cantidad o marca que es desconocida.';
+      return 'Completa este campo.';
     }
     final cantidad = int.tryParse(texto);
     if (cantidad == null || cantidad <= 0) {
@@ -283,23 +316,22 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
 
   void _limpiarValor(String id) {
     _controladores[id]?.clear();
+    _selecciones.remove('$id:desconocido');
   }
 
   Widget _pasoReporteYUbicacion() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EtiquetaRol.central(),
-        const SizedBox(height: 18),
         _tituloSeccion(Icons.person_outline, 'Folio y datos del reporte'),
         _campoTexto(
           id: 'general:folio',
           etiqueta: 'Folio C4 (opcional)',
-          sugerencia: 'Ingresa un folio si aplica',
+          validator: _validarFolio,
         ),
         _campoConEtiqueta('¿Quién reporta?', _construirDropdownSolicitante()),
         if (_mostrarErrores && _tipoSolicitante == null)
-          _errorSeleccion('Selecciona quién reporta.'),
+          _errorSeleccion('Selecciona una opción.'),
         KeyedSubtree(
           key: ValueKey('solicitante_$_tipoSolicitante'),
           child: _construirCamposSolicitante(),
@@ -311,14 +343,14 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
           etiqueta: 'Colonia',
           sugerencia: 'Insurgentes',
           requerido: true,
-          validator: _validarObligatorio('Indica la colonia.'),
+          validator: _validarObligatorio(),
         ),
         _campoTexto(
           id: 'ubicacion:calle',
           etiqueta: 'Calle',
           sugerencia: 'Fray Bernardo de Cossín',
           requerido: true,
-          validator: _validarObligatorio('Indica la calle.'),
+          validator: _validarObligatorio(),
         ),
         _campoTexto(
           id: 'ubicacion:numero',
@@ -344,7 +376,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             _campoTexto(
               id: 'solicitante:c4_nombre',
               etiqueta: 'Nombre del reportante (opcional)',
-              sugerencia: 'Nombre del reportante',
             ),
             _campoTexto(
               id: 'solicitante:c4_telefono',
@@ -361,11 +392,8 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             _campoTexto(
               id: 'solicitante:byp_nombre',
               etiqueta: 'Nombre completo',
-              sugerencia: 'Nombre completo',
               requerido: true,
-              validator: _validarObligatorio(
-                'Ingresa el nombre del reportante.',
-              ),
+              validator: _validarObligatorio(),
             ),
             _campoTexto(
               id: 'solicitante:byp_telefono',
@@ -384,11 +412,8 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             _campoTexto(
               id: 'solicitante:civil_nombre',
               etiqueta: 'Nombre del reportante',
-              sugerencia: 'Nombre completo',
               requerido: true,
-              validator: _validarObligatorio(
-                'Ingresa el nombre del reportante.',
-              ),
+              validator: _validarObligatorio(),
             ),
             _campoTexto(
               id: 'solicitante:civil_telefono',
@@ -403,20 +428,14 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       case 'Compañía de Gas (Convenio)':
         return Column(
           children: [
-            _campoTexto(
-              id: 'solicitante:gas_compania',
-              etiqueta: 'Compañía',
-              sugerencia: 'Nombre de la compañía',
-            ),
+            _campoTexto(id: 'solicitante:gas_compania', etiqueta: 'Compañía'),
             _campoTexto(
               id: 'solicitante:gas_habla',
               etiqueta: 'Nombre del que habla',
-              sugerencia: 'Nombre de quien llama',
             ),
             _campoTexto(
               id: 'solicitante:gas_reporto',
               etiqueta: 'Nombre del que reportó',
-              sugerencia: 'Nombre de quien reportó',
             ),
             _campoTexto(
               id: 'solicitante:gas_telefono',
@@ -441,55 +460,70 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EtiquetaRol.central(),
-        const SizedBox(height: 18),
         _tituloSeccion(Icons.local_shipping_outlined, 'Unidades que responden'),
         const Text(
           'Selecciona las unidades que responderán. Toca una tarjeta para abrir su tripulación.',
           style: TextStyle(color: ColoresApp.atenuado, height: 1.4),
         ),
         const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columnas = constraints.maxWidth >= 620 ? 3 : 2;
-            final anchoTarjeta =
-                (constraints.maxWidth - (columnas - 1) * 10) / columnas;
+        Padding(
+          key: _claveUnidades,
+          padding: EdgeInsets.zero,
+          child: Container(
+            padding: _mostrarErrores && _unidadesSeleccionadas.isEmpty
+                ? const EdgeInsets.all(4)
+                : EdgeInsets.zero,
+            decoration: _mostrarErrores && _unidadesSeleccionadas.isEmpty
+                ? BoxDecoration(
+                    border: Border.all(color: ColoresApp.rojo, width: 1.5),
+                    borderRadius: BorderRadius.circular(14),
+                  )
+                : null,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columnas = constraints.maxWidth >= 620 ? 3 : 2;
+                final anchoTarjeta =
+                    (constraints.maxWidth - (columnas - 1) * 10) / columnas;
 
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: _unidadesDisponibles.map((unidad) {
-                final seleccionada = _unidadesSeleccionadas.contains(unidad);
-                final tripulacion = _tripulacionesPorUnidad[unidad];
-                final estado = !seleccionada
-                    ? 'No seleccionada'
-                    : tripulacion?.completa == true
-                    ? 'Personal registrado'
-                    : 'Pendiente';
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: _unidadesDisponibles.map((unidad) {
+                    final seleccionada = _unidadesSeleccionadas.contains(
+                      unidad,
+                    );
+                    final tripulacion = _tripulacionesPorUnidad[unidad];
+                    final estado = !seleccionada
+                        ? 'No seleccionada'
+                        : tripulacion?.completa == true
+                        ? 'Personal registrado'
+                        : 'Pendiente';
 
-                return SizedBox(
-                  width: anchoTarjeta,
-                  child: _TarjetaUnidadTripulacion(
-                    unidad: unidad,
-                    estado: estado,
-                    seleccionada: seleccionada,
-                    activa: unidadActiva == unidad,
-                    alAbrir: () {
-                      if (!seleccionada) {
-                        _cambiarSeleccionUnidad(unidad);
-                      } else {
-                        setState(() => _unidadActiva = unidad);
-                      }
-                    },
-                    alAlternar: () => _cambiarSeleccionUnidad(unidad),
-                  ),
+                    return SizedBox(
+                      width: anchoTarjeta,
+                      child: _TarjetaUnidadTripulacion(
+                        unidad: unidad,
+                        estado: estado,
+                        seleccionada: seleccionada,
+                        activa: unidadActiva == unidad,
+                        alAbrir: () {
+                          if (!seleccionada) {
+                            _cambiarSeleccionUnidad(unidad);
+                          } else {
+                            setState(() => _unidadActiva = unidad);
+                          }
+                        },
+                        alAlternar: () => _cambiarSeleccionUnidad(unidad),
+                      ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
-            );
-          },
+              },
+            ),
+          ),
         ),
         if (_mostrarErrores && _unidadesSeleccionadas.isEmpty)
-          _errorSeleccion('Selecciona al menos una unidad.'),
+          _errorSeleccion('Selecciona una opción.'),
         if (unidadActiva != null && tripulacionActiva != null) ...[
           const SizedBox(height: 20),
           KeyedSubtree(
@@ -522,18 +556,24 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     required String valor,
     required ValueChanged<String> alCambiar,
   }) {
+    final clave = ValueKey(id);
+    final foco = _foco(id);
+    final ancla = _anclaCampo(clave);
+    _focosPorClaveCampo[clave] = foco;
     return _campoConEtiqueta(
       etiqueta,
       TextFormField(
-        key: ValueKey(id),
+        key: clave,
         initialValue: valor.isEmpty ? null : valor,
+        focusNode: foco,
         onChanged: alCambiar,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
-        validator: _validarObligatorio('Ingresa el nombre completo.'),
-        decoration: _decoracionCampo().copyWith(hintText: 'Nombre completo'),
+        validator: _validarObligatorio(),
+        decoration: _decoracionCampo(),
       ),
       requerido: true,
+      claveAncla: ancla,
     );
   }
 
@@ -679,8 +719,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EtiquetaRol.central(),
-        const SizedBox(height: 18),
         _tituloSeccion(Icons.fact_check_outlined, 'Revisa la alerta'),
         _TarjetaResumenPaso(titulo: 'Categoría', datos: categoriaResumen),
         _TarjetaResumenPaso(
@@ -705,20 +743,35 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
           ],
         ),
         const SizedBox(height: 12),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _confirmacionMarcada,
-          onChanged: (valor) {
-            setState(() => _confirmacionMarcada = valor ?? false);
-          },
-          title: const Text(
-            'Confirmo que revisé los datos del reporte.',
-            style: TextStyle(color: ColoresApp.tinta, fontSize: 14),
+        Padding(
+          key: _claveConfirmacion,
+          padding: EdgeInsets.zero,
+          child: Container(
+            padding: _mostrarErrores && !_confirmacionMarcada
+                ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2)
+                : EdgeInsets.zero,
+            decoration: _mostrarErrores && !_confirmacionMarcada
+                ? BoxDecoration(
+                    border: Border.all(color: ColoresApp.rojo, width: 1.5),
+                    borderRadius: BorderRadius.circular(10),
+                  )
+                : null,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _confirmacionMarcada,
+              onChanged: (valor) {
+                setState(() => _confirmacionMarcada = valor ?? false);
+              },
+              title: const Text(
+                'Confirmo que revisé los datos del reporte.',
+                style: TextStyle(color: ColoresApp.tinta, fontSize: 14),
+              ),
+            ),
           ),
         ),
         if (_mostrarErrores && !_confirmacionMarcada)
-          _errorSeleccion('Marca la confirmación para continuar.'),
+          _errorSeleccion('Completa este campo.'),
         const SizedBox(height: 8),
         const CajaInfo(
           'Al confirmar se abrirá la bitácora. Esta pantalla no transmite la alerta a las unidades.',
@@ -764,10 +817,13 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         const <String>[];
     return _DropdownSire<String>(
       valor: _subcategoriaSeleccionada,
-      sugerencia: _categoriaSeleccionada == null
-          ? 'Selecciona una categoría primero'
-          : 'Selecciona una subcategoría',
+      sugerencia: 'Selecciona una opción',
       opciones: subcategorias.map((valor) => MapEntry(valor, valor)).toList(),
+      claveCampo: _claveSubcategoria,
+      mostrarError:
+          _mostrarErrores &&
+          _categoriaSeleccionada != null &&
+          _subcategoriaSeleccionada == null,
       habilitado: _categoriaSeleccionada != null,
       alCambiar: _seleccionarSubcategoria,
     );
@@ -779,10 +835,12 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         : _tipoSolicitante;
     return _DropdownSire<String>(
       valor: seleccionado,
-      sugerencia: 'Selecciona quién reporta',
+      sugerencia: 'Selecciona una opción',
       opciones: _etiquetasTipoSolicitante.entries
           .map((entrada) => MapEntry(entrada.key, entrada.value))
           .toList(),
+      claveCampo: _claveSolicitante,
+      mostrarError: _mostrarErrores && _tipoSolicitante == null,
       alCambiar: (valor) => setState(() => _tipoSolicitante = valor),
     );
   }
@@ -790,27 +848,37 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
   Widget _campoTexto({
     required String id,
     required String etiqueta,
-    required String sugerencia,
+    String? sugerencia,
     bool requerido = false,
     bool multilinea = false,
+    bool habilitado = true,
+    double espacioInferior = 14,
     TextInputType teclado = TextInputType.text,
     String? sufijo,
     List<TextInputFormatter>? formateadores,
     FormFieldValidator<String>? validator,
   }) {
+    final clave = ValueKey(id);
+    final foco = _foco(id);
+    final ancla = _anclaCampo(clave);
+    _focosPorClaveCampo[clave] = foco;
     return _campoConEtiqueta(
       etiqueta,
       CampoTextoSire(
-        key: ValueKey(id),
+        fieldKey: clave,
         controller: _controlador(id),
+        focusNode: foco,
         hintText: sugerencia,
         validator: validator,
         keyboardType: teclado,
+        habilitado: habilitado,
         maxLines: multilinea ? 3 : 1,
         etiqueta: sufijo,
         inputFormatters: formateadores,
       ),
       requerido: requerido,
+      espacioInferior: espacioInferior,
+      claveAncla: ancla,
     );
   }
 
@@ -821,11 +889,19 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: ColoresApp.linea, width: 2),
+        borderSide: const BorderSide(color: ColoresApp.linea, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: ColoresApp.azulMarino, width: 2),
+        borderSide: const BorderSide(color: ColoresApp.azulMarino, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: ColoresApp.rojo, width: 1.5),
       ),
     );
   }
@@ -864,9 +940,12 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     String etiqueta,
     Widget campo, {
     bool requerido = false,
+    double espacioInferior = 14,
+    GlobalKey? claveAncla,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      key: claveAncla,
+      padding: EdgeInsets.only(bottom: espacioInferior),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -879,28 +958,14 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
   }
 
   Widget _etiquetaCampo(String etiqueta, {required bool requerido}) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            etiqueta,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: ColoresApp.atenuado,
-            ),
-          ),
-        ),
-        if (requerido)
-          const Text(
-            'Obligatorio',
-            style: TextStyle(
-              color: ColoresApp.rojo,
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-      ],
+    return Text(
+      etiqueta,
+      semanticsLabel: requerido ? '$etiqueta, obligatorio' : null,
+      style: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: ColoresApp.atenuado,
+      ),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sire/modelos/usuario.dart';
+
 import 'soporte.dart';
 
 void main() {
@@ -11,8 +12,9 @@ void main() {
 
     test('Campo sin unidad asignada no puede', () {
       const sinUnidad = Usuario(
-        id: 'x',
-        nif: 'x',
+        nombreUsuario: 'sin.unidad',
+        correoElectronico: 'sin.unidad@example.test',
+        telefono: '5550000021',
         nombre: 'Sin unidad',
         rol: RolUsuario.campo,
       );
@@ -36,8 +38,9 @@ void main() {
 
     test('Central inactivo no puede', () {
       const centralInactivo = Usuario(
-        id: 'c',
-        nif: 'c',
+        nombreUsuario: 'central.inactivo',
+        correoElectronico: 'central.inactivo@example.test',
+        telefono: '5550000022',
         nombre: 'Central inactivo',
         rol: RolUsuario.central,
         activo: false,
@@ -47,26 +50,24 @@ void main() {
   });
 
   group('coincideCon', () {
-    test('coincide por identificador, NIF o nombre', () {
-      expect(usuarioCampo.coincideCon('T-CAMPO'), isTrue);
-      expect(usuarioCampo.coincideCon('T-NIF-CAMPO'), isTrue);
-      expect(usuarioCampo.coincideCon('Campo Uno'), isTrue);
+    test('coincide únicamente por nombre de usuario', () {
+      expect(usuarioCampo.coincideCon('campo.uno'), isTrue);
+      expect(usuarioCampo.coincideCon('Campo Uno'), isFalse);
     });
 
     test('ignora mayúsculas y espacios en los extremos', () {
-      expect(usuarioCampo.coincideCon('  t-campo '), isTrue);
-      expect(usuarioCampo.coincideCon('CAMPO UNO'), isTrue);
+      expect(usuarioCampo.coincideCon('  CAMPO.UNO '), isTrue);
     });
 
     test('no coincide con texto vacío ni con otras cuentas', () {
       expect(usuarioCampo.coincideCon(''), isFalse);
       expect(usuarioCampo.coincideCon('   '), isFalse);
-      expect(usuarioCampo.coincideCon('T-OTRA'), isFalse);
+      expect(usuarioCampo.coincideCon('campo.dos'), isFalse);
     });
 
     test('no hace coincidencias parciales', () {
       expect(usuarioCampo.coincideCon('Campo'), isFalse);
-      expect(usuarioCampo.coincideCon('T-CAM'), isFalse);
+      expect(usuarioCampo.coincideCon('campo'), isFalse);
     });
   });
 }
