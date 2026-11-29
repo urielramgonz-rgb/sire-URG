@@ -10,6 +10,7 @@ class ColoresApp {
   static const tinta = Color(0xFF212B36);
   static const atenuado = Color(0xFF606E78);
   static const linea = Color(0xFFCFD8DC);
+  static const bordeBloque = Color(0xFFB0BEC5);
   static const fondo = Color(0xFFF3F5F7);
 
   static const rojo = Color(0xFFC62828);

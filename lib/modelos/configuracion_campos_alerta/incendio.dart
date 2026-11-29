@@ -11,12 +11,12 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       'Otro',
       'Desconocido',
     ]),
-    CampoAlerta.texto('area_proceso', 'Área afectada', opcional: true),
     CampoAlerta.texto(
       'materiales',
-      'Materiales o equipos involucrados',
+      '¿Qué se está quemando?',
       permiteDesconocido: true,
     ),
+    CampoAlerta.texto('area_proceso', 'Área afectada', opcional: true),
     CampoAlerta.seleccion('magnitud', 'Extensión del incendio', [
       'Inicial',
       'Parcial',

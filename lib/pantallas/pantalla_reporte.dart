@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../tema/colores_app.dart';
 import '../componentes/widgets_comunes.dart';
 import '../componentes/barra_superior.dart';
+import '../datos/autenticacion.dart';
+import '../datos/repositorio_reportes.dart';
 import '../modelos/configuracion_campos_alerta.dart';
 import '../modelos/reporte_servicio.dart';
+import 'pantalla_editar_datos_emergencia.dart';
 import 'pantalla_panel_central.dart';
 import 'pantalla_panel_campo.dart';
 
@@ -43,61 +46,91 @@ class PantallaReporte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            BarraSuperiorSire(
-              titulo: 'Reporte · ${reporte.folioVisible}',
-              mostrarAtras: true,
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const EtiquetaRol.todos(texto: 'CENTRAL Y CAMPO'),
-                    const SizedBox(height: 16),
-                    _TarjetaReporte(reporte: reporte),
-                    const SizedBox(height: 20),
-                    Row(
+    final repositorio = ReportesRepositorio.instancia;
+    return AnimatedBuilder(
+      animation: repositorio,
+      builder: (context, _) {
+        final reporteActual = repositorio.porId(reporte.id) ?? reporte;
+        final esIncendioIndustrial =
+            reporteActual.categoria == 'INCENDIO' &&
+            reporteActual.subcategoria == 'Industrial';
+        final puedeEditar =
+            esCentral &&
+            Autenticacion.instancia.usuarioActual?.puedeCrearServicios == true;
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: SafeArea(
+            child: Column(
+              children: [
+                BarraSuperiorSire(
+                  titulo: 'Reporte · ${reporteActual.folioVisible}',
+                  mostrarAtras: true,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: BotonSire(
-                            etiqueta: 'ENVIAR A CENTRAL',
-                            tamanoFuente: 15,
+                        const EtiquetaRol.todos(texto: 'CENTRAL Y CAMPO'),
+                        const SizedBox(height: 16),
+                        _TarjetaReporte(reporte: reporteActual),
+                        if (puedeEditar && esIncendioIndustrial) ...[
+                          const SizedBox(height: 14),
+                          BotonSire(
+                            etiqueta: 'EDITAR DATOS DE EMERGENCIA',
+                            conBorde: true,
+                            tamanoFuente: 14,
                             alPresionar: () {
-                              Navigator.of(context).pushAndRemoveUntil(
+                              Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => esCentral
-                                      ? const PantallaPanelCentral()
-                                      : const PantallaPanelCampo(),
+                                  builder: (_) => PantallaEditarDatosEmergencia(
+                                    reporte: reporteActual,
+                                  ),
                                 ),
-                                (ruta) => ruta.isFirst,
                               );
                             },
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: BotonSire(
-                            etiqueta: 'PDF',
-                            conBorde: true,
-                            tamanoFuente: 15,
-                            alPresionar: () {},
-                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: BotonSire(
+                                etiqueta: 'ENVIAR A CENTRAL',
+                                tamanoFuente: 15,
+                                alPresionar: () {
+                                  Navigator.of(context).pushAndRemoveUntil(
+                                    MaterialPageRoute(
+                                      builder: (_) => esCentral
+                                          ? const PantallaPanelCentral()
+                                          : const PantallaPanelCampo(),
+                                    ),
+                                    (ruta) => ruta.isFirst,
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: BotonSire(
+                                etiqueta: 'PDF',
+                                conBorde: true,
+                                tamanoFuente: 15,
+                                alPresionar: () {},
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -115,10 +148,6 @@ class _TarjetaReporte extends StatelessWidget {
         'Número aproximado de personas atrapadas',
       'cantidad_personas_lesionadas' =>
         'Número aproximado de personas lesionadas',
-      'cantidad_personas_atrapadas_desconocida' =>
-        'Cantidad de personas atrapadas desconocida',
-      'cantidad_personas_lesionadas_desconocida' =>
-        'Cantidad de personas lesionadas desconocida',
       'materiales_peligrosos' =>
         '¿Hay cilindros, tanques o materiales peligrosos?',
       'sustancias_peligrosas' =>
@@ -239,8 +268,6 @@ class _TarjetaReporte extends StatelessWidget {
                 'personas_lesionadas',
                 'cantidad_personas_atrapadas',
                 'cantidad_personas_lesionadas',
-                'cantidad_personas_atrapadas_desconocida',
-                'cantidad_personas_lesionadas_desconocida',
                 'materiales_peligrosos',
                 'sustancias_peligrosas',
                 'ubicacion_materiales_peligrosos',

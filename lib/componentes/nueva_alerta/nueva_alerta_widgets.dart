@@ -318,7 +318,7 @@ class _ResumenEmergencia extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ColoresApp.azulClaro,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -496,6 +496,7 @@ class _NavegacionPasos extends StatelessWidget {
                       : 'Continuar',
                   color: ColoresApp.azulPetroleo,
                   icono: Icons.arrow_forward,
+                  iconoAlFinal: true,
                   altura: 52,
                   tamanoFuente: esUltimoPaso ? 12.5 : 14,
                   alPresionar: alContinuar,

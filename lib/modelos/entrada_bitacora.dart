@@ -7,6 +7,7 @@ enum AccionBitacora {
   registroCuenta('Registro de cuenta'),
   cambioPin('Cambio de PIN'),
   altaServicio('Alta de servicio'),
+  datosEmergenciaActualizados('Datos de emergencia actualizados'),
   tiempoRegistrado('Tiempo registrado'),
   reporteEnviado('Reporte enviado a Central');
 

@@ -192,7 +192,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         _tituloSeccion(Icons.groups_outlined, 'Tripulación de $unidad'),
         _campoNombreTripulante(
           id: 'maquinista:$unidad',
-          etiqueta: 'Maquinista (nombre completo)',
+          etiqueta: 'Maquinista',
           valor: tripulacion.maquinista,
           alCambiar: (valor) => setState(() {
             tripulacion.maquinista = valor;
@@ -354,28 +354,27 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   List<MapEntry<String, String>> _camposResumenSolicitante() {
     late final List<MapEntry<String, String>> campos;
     switch (_tipoSolicitante) {
-      case 'C4 (Central)':
+      case 'c4':
         campos = const [
           MapEntry('Nombre del reportante', 'solicitante:c4_nombre'),
           MapEntry('Teléfono del reportante', 'solicitante:c4_telefono'),
         ];
         break;
-      case 'Elemento BYP':
+      case 'elemento_BYP':
         campos = const [
           MapEntry('Nombre completo', 'solicitante:byp_nombre'),
           MapEntry('Teléfono', 'solicitante:byp_telefono'),
         ];
         break;
-      case 'Persona (Civil)':
-      case 'Reporte directo':
+      case 'persona':
         campos = const [
           MapEntry('Nombre del reportante', 'solicitante:civil_nombre'),
-          MapEntry('Teléfono', 'solicitante:civil_telefono'),
+          MapEntry('Teléfono del reportante', 'solicitante:civil_telefono'),
         ];
         break;
-      case 'Compañía de Gas (Convenio)':
+      case 'compañia_Gas':
         campos = const [
-          MapEntry('Compañía', 'solicitante:gas_compania'),
+          MapEntry('Nombre de la compañía', 'solicitante:gas_compania'),
           MapEntry('Nombre del que habla', 'solicitante:gas_habla'),
           MapEntry('Nombre del que reportó', 'solicitante:gas_reporto'),
           MapEntry('Teléfono del reportante', 'solicitante:gas_telefono'),
@@ -431,7 +430,12 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     return 'detalle:$categoria:$subtipo:$id';
   }
 
-  Widget _construirCampoAlerta(CampoAlerta campo, String id) {
+  Widget _construirCampoAlerta(
+    CampoAlerta campo,
+    String id, {
+    Color? colorFondoCasilla,
+    double espacioInferior = 14,
+  }) {
     switch (campo.tipo) {
       case TipoCampoAlerta.textoCorto:
       case TipoCampoAlerta.textoLargo:
@@ -442,7 +446,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           requerido: campo.obligatorio,
           multilinea: campo.tipo == TipoCampoAlerta.textoLargo,
           habilitado: !desconocido,
-          espacioInferior: campo.permiteDesconocido ? 0 : 14,
+          espacioInferior: campo.permiteDesconocido ? 0 : espacioInferior,
           validator: (valor) => _validarTexto(campo, valor),
         );
         if (!campo.permiteDesconocido) return editor;
@@ -452,6 +456,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
             contenido: editor,
             textoCasilla: 'Dato desconocido',
             seleccionado: desconocido,
+            colorFondo: colorFondoCasilla,
             alCambiar: (valor) {
               setState(() {
                 _selecciones['$id:desconocido'] = valor ? 'Sí' : 'No';
@@ -465,7 +470,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           ),
         );
       case TipoCampoAlerta.seleccion:
-        return _campoSeleccion(campo, id);
+        return _campoSeleccion(campo, id, espacioInferior: espacioInferior);
       case TipoCampoAlerta.cantidad:
         return _campoCantidad(campo, id);
       case TipoCampoAlerta.seleccionMultipleLibre:
@@ -484,12 +489,17 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         : null;
   }
 
-  Widget _campoSeleccion(CampoAlerta campo, String id) {
+  Widget _campoSeleccion(
+    CampoAlerta campo,
+    String id, {
+    double espacioInferior = 14,
+  }) {
     return _campoDropdown(
       id: id,
       etiqueta: campo.etiqueta,
       opciones: campo.opciones,
       requerido: campo.obligatorio,
+      espacioInferior: espacioInferior,
     );
   }
 
@@ -498,6 +508,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     required String etiqueta,
     required List<String> opciones,
     required bool requerido,
+    double espacioInferior = 14,
     FormFieldValidator<String>? validator,
     ValueChanged<String?>? alCambiar,
   }) {
@@ -529,6 +540,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
       ),
       requerido: requerido,
       claveAncla: ancla,
+      espacioInferior: espacioInferior,
     );
   }
 
@@ -865,21 +877,11 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
               _selecciones['${id(bloque)}:cantidad_desconocida'] == 'Sí';
           camposFormulario['cantidad_$bloque'] = cantidadDesconocida
               ? 'Cantidad desconocida'
-              : _valor('${id(bloque)}:cantidad');
+              : _valor('${id(bloque)}:cantidad')
+                    .ifEmpty('Pendiente de completar');
           camposFormulario['cantidad_${bloque}_desconocida'] =
               cantidadDesconocida ? 'Sí' : 'No';
         }
-      }
-      final hayMaterialesPeligrosos =
-          _selecciones[id('materiales_peligrosos')] ?? 'Desconocido';
-      camposFormulario['materiales_peligrosos'] = hayMaterialesPeligrosos;
-      if (hayMaterialesPeligrosos == 'Sí') {
-        camposFormulario['sustancias_peligrosas'] = _valor(
-          id('sustancias_peligrosas'),
-        );
-        camposFormulario['ubicacion_materiales_peligrosos'] = _valor(
-          id('ubicacion_materiales_peligrosos'),
-        );
       }
       camposFormulario['observaciones_adicionales'] = _valor(
         id('observaciones_adicionales'),
@@ -946,7 +948,8 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           ? 'No especificado'
           : partesUbicacion.join(', '),
       detallesUbicacion: detallesUbicacion,
-      solicitante: _tipoSolicitante!,
+      solicitante:
+          _etiquetasTipoSolicitante[_tipoSolicitante!] ?? _tipoSolicitante!,
       datosSolicitante: datosSolicitante,
       unidadesAsignadas: _unidadesDisponibles
           .where(_unidadesSeleccionadas.contains)

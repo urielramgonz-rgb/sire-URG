@@ -18,10 +18,10 @@ const List<String> _rangosApoyo = [
 ];
 
 final Map<String, String> _etiquetasTipoSolicitante = const {
-  'C4 (Central)': 'C4',
-  'Elemento BYP': 'Elemento BYP',
-  'Persona (Civil)': 'Reporte directo',
-  'Compañía de Gas (Convenio)': 'Compañía de Gas',
+  'c4': 'C4',
+  'elemento_BYP': 'Elemento BYP',
+  'persona': 'Reporte directo',
+  'compañia_Gas': 'Compañía de Gas',
 };
 
 const Map<String, IconData> _iconosCategoria = {

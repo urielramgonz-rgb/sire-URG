@@ -71,7 +71,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     const SizedBox(height: 8),
                     _CajaEntrada(controlador: _usuarioController),
                     const SizedBox(height: 22),
-                    const _EtiquetaCampo('PIN de 4 dígitos'),
+                    const _EtiquetaCampo('PIN'),
                     const SizedBox(height: 8),
                     _CajaEntrada(
                       controlador: _pinController,

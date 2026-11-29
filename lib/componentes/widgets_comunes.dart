@@ -120,6 +120,7 @@ class BotonSire extends StatelessWidget {
   final VoidCallback? alPresionar;
   final Color color;
   final IconData? icono;
+  final bool iconoAlFinal;
   final bool conBorde;
   final double altura;
   final double tamanoFuente;
@@ -131,6 +132,7 @@ class BotonSire extends StatelessWidget {
     this.alPresionar,
     this.color = ColoresApp.azulMarino,
     this.icono,
+    this.iconoAlFinal = false,
     this.conBorde = false,
     this.altura = 58,
     this.tamanoFuente = 17,
@@ -149,9 +151,15 @@ class BotonSire extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icono, size: 18),
-              const SizedBox(width: 8),
+              if (!iconoAlFinal) ...[
+                Icon(icono, size: 18),
+                const SizedBox(width: 8),
+              ],
               Flexible(child: textoEtiqueta),
+              if (iconoAlFinal) ...[
+                const SizedBox(width: 8),
+                Icon(icono, size: 18),
+              ],
             ],
           );
 

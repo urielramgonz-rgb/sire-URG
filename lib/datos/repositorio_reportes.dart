@@ -79,6 +79,32 @@ class ReportesRepositorio extends ChangeNotifier {
     return true;
   }
 
+  bool actualizarDatosEmergencia({
+    required String id,
+    required Map<String, String> camposFormulario,
+    required Usuario? usuario,
+  }) {
+    if (usuario == null || !usuario.puedeCrearServicios) return false;
+    final indice = _reportes.indexWhere((reporte) => reporte.id == id);
+    if (indice < 0) return false;
+
+    final reporte = _reportes[indice];
+    if (reporte.categoria != 'INCENDIO' ||
+        reporte.subcategoria != 'Industrial') {
+      return false;
+    }
+
+    _reportes[indice] = reporte.conCamposFormulario(camposFormulario);
+    _bitacora.registrar(
+      usuario: usuario.nombre,
+      accion: AccionBitacora.datosEmergenciaActualizados,
+      detalle: reporte.folioVisible,
+      servicioId: id,
+    );
+    notifyListeners();
+    return true;
+  }
+
   /// Registra un tiempo del servicio con la hora real del dispositivo.
   ///
   /// Reglas: solo personal de Campo activo con la unidad asignada; los

@@ -99,6 +99,7 @@ class ReporteServicio {
   ReporteServicio _copiar({
     List<EventoCronologia>? nuevaCronologia,
     DatosServicioReporte? datos,
+    Map<String, String>? nuevosCamposFormulario,
   }) {
     final d = datos ?? datosServicio;
     return ReporteServicio(
@@ -106,7 +107,7 @@ class ReporteServicio {
       folio: folio,
       categoria: categoria,
       subcategoria: subcategoria,
-      camposFormulario: camposFormulario,
+      camposFormulario: nuevosCamposFormulario ?? camposFormulario,
       ubicacion: ubicacion,
       detallesUbicacion: detallesUbicacion,
       solicitante: solicitante,
@@ -131,6 +132,11 @@ class ReporteServicio {
 
   ReporteServicio conCronologia(List<EventoCronologia> nueva) =>
       _copiar(nuevaCronologia: List.unmodifiable(nueva));
+
+  ReporteServicio conCamposFormulario(Map<String, String> nuevosCampos) =>
+      _copiar(
+        nuevosCamposFormulario: Map<String, String>.unmodifiable(nuevosCampos),
+      );
 
   ReporteServicio actualizarDatosServicio({
     required String eventos,

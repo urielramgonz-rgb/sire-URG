@@ -74,13 +74,18 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         _tituloSeccion(Icons.assignment_outlined, 'Detalles de la emergencia'),
         _ResumenEmergencia(categoria: categoria, subtipo: subtipo),
         const SizedBox(height: 16),
-        for (final campo in campos)
+        for (final campo in campos) ...[
           categoria == 'INCENDIO' && subtipo == 'Industrial'
               ? _construirCampoIndustrial(campo)
               : _construirCampoAlerta(
                   campo,
                   _idCampoEmergencia(categoria, subtipo, campo.id),
                 ),
+          if (categoria == 'INCENDIO' &&
+              subtipo == 'Industrial' &&
+              campo.id == 'propagacion')
+            _seccionPersonasIndustrial(),
+        ],
         if (categoria == 'INCENDIO' && subtipo == 'Industrial')
           ..._seccionIndustrial(),
       ],
@@ -100,30 +105,53 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             etiqueta: campo.etiqueta,
             opciones: campo.opciones,
             requerido: campo.obligatorio,
+            espacioInferior: 0,
             alCambiar: (valor) {
               if (valor != 'Otro') _limpiarValor(especificacion);
             },
           )
-        : _construirCampoAlerta(campo, id);
-    if (campo.id != 'instalacion') return editor;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        editor,
-        if (_selecciones[id] == 'Otro')
-          _campoTexto(
-            id: especificacion,
-            etiqueta: 'Especifique el tipo de instalación',
-            requerido: true,
-            validator: (valor) => valor == null || valor.trim().isEmpty
-                ? 'Completa este campo.'
-                : null,
-          ),
-      ],
+        : _construirCampoAlerta(
+            campo,
+            id,
+            colorFondoCasilla: campo.id == 'materiales' ? Colors.white : null,
+            espacioInferior: 0,
+          );
+    if (campo.id == 'materiales') return editor;
+    if (campo.id != 'instalacion') return _bloqueCampoIndustrial(editor);
+    return _bloqueCampoIndustrial(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          editor,
+          if (_selecciones[id] == 'Otro')
+            _campoTexto(
+              id: especificacion,
+              etiqueta: 'Especifique el tipo de instalación',
+              requerido: true,
+              espacioInferior: 0,
+              validator: (valor) => valor == null || valor.trim().isEmpty
+                  ? 'Completa este campo.'
+                  : null,
+            ),
+        ],
+      ),
     );
   }
 
-  List<Widget> _seccionIndustrial() {
+  Widget _bloqueCampoIndustrial(Widget campo) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: ColoresApp.bordeBloque, width: 1.25),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: campo,
+    );
+  }
+
+  Widget _seccionPersonasIndustrial() {
     final atrapadas = _idCampoEmergencia(
       'INCENDIO',
       'Industrial',
@@ -133,21 +161,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       'INCENDIO',
       'Industrial',
       'personas_lesionadas',
-    );
-    final peligrosos = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
-      'materiales_peligrosos',
-    );
-    final sustancias = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
-      'sustancias_peligrosas',
-    );
-    final ubicacion = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
-      'ubicacion_materiales_peligrosos',
     );
     final claveCantidadAtrapadas = ValueKey('$atrapadas:cantidad');
     final claveCantidadLesionadas = ValueKey('$lesionadas:cantidad');
@@ -161,14 +174,9 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     _focosPorClaveCampo[claveCantidadLesionadas] = _foco(
       '$lesionadas:cantidad',
     );
-    final observaciones = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
-      'observaciones_adicionales',
-    );
-
-    return [
-      SeccionInformacionPersonas(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SeccionInformacionPersonas(
         mostrarAtrapadas: true,
         mostrarLesionadas: true,
         respuestaAtrapadas: _selecciones[atrapadas],
@@ -202,78 +210,26 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         validarCantidadLesionadas: (valor) =>
             _validarCantidadPersonas(valor, '$lesionadas:cantidad_desconocida'),
       ),
-      _campoDropdown(
-        id: peligrosos,
-        etiqueta: '¿Hay cilindros, tanques o materiales peligrosos?',
-        opciones: const ['Sí', 'No', 'Desconocido'],
-        requerido: true,
-        alCambiar: (valor) {
-          if (valor != 'Sí') {
-            _limpiarValor(sustancias);
-            _limpiarValor(ubicacion);
-          }
-        },
-      ),
-      if (_selecciones[peligrosos] == 'Sí') ...[
-        _campoIndustrialDesconocido(
-          id: sustancias,
-          etiqueta: '¿Qué materiales o sustancias están involucrados?',
+    );
+  }
+
+  List<Widget> _seccionIndustrial() {
+    final observaciones = _idCampoEmergencia(
+      'INCENDIO',
+      'Industrial',
+      'observaciones_adicionales',
+    );
+    return [
+      _bloqueCampoIndustrial(
+        _campoTexto(
+          id: observaciones,
+          etiqueta: 'Observaciones adicionales',
+          multilinea: true,
+          espacioInferior: 0,
         ),
-        _campoIndustrialDesconocido(
-          id: ubicacion,
-          etiqueta: '¿En qué área se encuentran?',
-        ),
-      ],
-      _campoTexto(
-        id: observaciones,
-        etiqueta: 'Observaciones adicionales',
-        multilinea: true,
       ),
     ];
   }
-
-  // ignore: invalid_use_of_protected_member
-  Widget _campoIndustrialDesconocido({
-    required String id,
-    required String etiqueta,
-  }) {
-    final desconocido = _selecciones['$id:desconocido'] == 'Sí';
-    final campo = _campoTexto(
-      id: id,
-      etiqueta: etiqueta,
-      requerido: true,
-      habilitado: !desconocido,
-      espacioInferior: 0,
-      validator: (valor) =>
-          _selecciones[_idMaterialesPeligrosos] == 'Sí' &&
-              (valor == null || valor.trim().isEmpty)
-          ? 'Completa este campo.'
-          : null,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: BloqueCampoConCasilla(
-        contenido: campo,
-        textoCasilla: 'Dato desconocido',
-        seleccionado: desconocido,
-        alCambiar: (valor) {
-          // ignore: invalid_use_of_protected_member
-          setState(() {
-            _selecciones['$id:desconocido'] = valor ? 'Sí' : 'No';
-            if (valor) {
-              _controlador(id).text = 'Desconocido';
-            } else {
-              _controlador(id).clear();
-            }
-          });
-        },
-      ),
-    );
-  }
-
-  String get _idMaterialesPeligrosos =>
-      _idCampoEmergencia('INCENDIO', 'Industrial', 'materiales_peligrosos');
 
   // ignore: invalid_use_of_protected_member
   void _cambiarRespuestaPersonas(String id, String? valor) {
@@ -293,7 +249,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     // ignore: invalid_use_of_protected_member
     setState(() {
       _selecciones['$id:cantidad_desconocida'] = desconocida ? 'Sí' : 'No';
-      if (desconocida) _limpiarValor('$id:cantidad');
+      _controlador('$id:cantidad').text = desconocida ? 'Desconocido' : '';
     });
   }
 
@@ -304,12 +260,10 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     }
     if (_selecciones[idDesconocida] == 'Sí') return null;
     final texto = valor?.trim() ?? '';
-    if (texto.isEmpty) {
-      return 'Completa este campo.';
-    }
+    if (texto.isEmpty) return null;
     final cantidad = int.tryParse(texto);
     if (cantidad == null || cantidad <= 0) {
-      return 'Ingresa un número entero positivo mayor que cero.';
+      return 'Ingresa un número.';
     }
     return null;
   }
@@ -324,69 +278,111 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _tituloSeccion(Icons.person_outline, 'Folio y datos del reporte'),
-        _campoTexto(
-          id: 'general:folio',
-          etiqueta: 'Folio C4 (opcional)',
-          validator: _validarFolio,
+        _bloqueReporte(
+          _campoTexto(
+            id: 'general:folio',
+            etiqueta: 'Folio C4',
+            espacioInferior: 0,
+            validator: _validarFolio,
+          ),
         ),
-        _campoConEtiqueta('¿Quién reporta?', _construirDropdownSolicitante()),
-        if (_mostrarErrores && _tipoSolicitante == null)
-          _errorSeleccion('Selecciona una opción.'),
-        KeyedSubtree(
-          key: ValueKey('solicitante_$_tipoSolicitante'),
-          child: _construirCamposSolicitante(),
+        _bloqueReporte(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _campoConEtiqueta(
+                '¿Quién reporta?',
+                _construirDropdownSolicitante(),
+                espacioInferior: 0,
+              ),
+              if (_mostrarErrores && _tipoSolicitante == null)
+                _errorSeleccion('Selecciona una opción.'),
+              if (_tipoSolicitante != null) const SizedBox(height: 10),
+              KeyedSubtree(
+                key: ValueKey('solicitante_$_tipoSolicitante'),
+                child: _construirCamposSolicitante(),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        _tituloSeccion(Icons.location_on_outlined, 'Ubicación del evento'),
-        _campoTexto(
-          id: 'ubicacion:colonia',
-          etiqueta: 'Colonia',
-          sugerencia: 'Insurgentes',
-          requerido: true,
-          validator: _validarObligatorio(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Divider(
+            height: 1,
+            thickness: 1.25,
+            color: ColoresApp.bordeBloque,
+          ),
         ),
-        _campoTexto(
-          id: 'ubicacion:calle',
-          etiqueta: 'Calle',
-          sugerencia: 'Fray Bernardo de Cossín',
-          requerido: true,
-          validator: _validarObligatorio(),
+        _tituloSeccion(
+          Icons.location_on_outlined,
+          'Ubicación de la emergencia',
         ),
-        _campoTexto(
-          id: 'ubicacion:numero',
-          etiqueta: 'Número (exterior/interior)',
-          sugerencia: '133',
-          teclado: TextInputType.streetAddress,
+        _bloqueReporte(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _campoTexto(
+                id: 'ubicacion:colonia',
+                etiqueta: 'Colonia',
+                requerido: true,
+                validator: _validarObligatorio(),
+              ),
+              _campoTexto(
+                id: 'ubicacion:calle',
+                etiqueta: 'Calle',
+                requerido: true,
+                validator: _validarObligatorio(),
+              ),
+              _campoTexto(
+                id: 'ubicacion:numero',
+                etiqueta: 'Número (exterior/interior)',
+                teclado: TextInputType.streetAddress,
+                espacioInferior: 0,
+              ),
+            ],
+          ),
         ),
         _campoTexto(
           id: 'ubicacion:referencias',
-          etiqueta: 'Datos adicionales (referencias)',
-          sugerencia: 'Portón blanco, frente a la plaza',
+          etiqueta: 'Datos adicionales',
           multilinea: true,
         ),
       ],
     );
   }
 
+  Widget _bloqueReporte(Widget contenido) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: ColoresApp.bordeBloque, width: 1.25),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: contenido,
+    );
+  }
+
   Widget _construirCamposSolicitante() {
     switch (_tipoSolicitante) {
-      case 'C4 (Central)':
+      case 'c4':
         return Column(
           children: [
             _campoTexto(
               id: 'solicitante:c4_nombre',
-              etiqueta: 'Nombre del reportante (opcional)',
+              etiqueta: 'Nombre del reportante',
             ),
             _campoTexto(
               id: 'solicitante:c4_telefono',
-              etiqueta: 'Teléfono del reportante (opcional)',
-              sugerencia: '415 000 0000',
+              etiqueta: 'Teléfono del reportante',
               teclado: TextInputType.phone,
+              espacioInferior: 0,
               validator: (valor) => _validarTelefono(valor, requerido: false),
             ),
           ],
         );
-      case 'Elemento BYP':
+      case 'elemento_BYP':
         return Column(
           children: [
             _campoTexto(
@@ -398,15 +394,14 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             _campoTexto(
               id: 'solicitante:byp_telefono',
               etiqueta: 'Teléfono',
-              sugerencia: '415 123 4567',
               teclado: TextInputType.phone,
               requerido: true,
+              espacioInferior: 0,
               validator: (valor) => _validarTelefono(valor, requerido: true),
             ),
           ],
         );
-      case 'Persona (Civil)':
-      case 'Reporte directo':
+      case 'persona':
         return Column(
           children: [
             _campoTexto(
@@ -417,31 +412,34 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             ),
             _campoTexto(
               id: 'solicitante:civil_telefono',
-              etiqueta: 'Teléfono',
-              sugerencia: '415 123 4567',
+              etiqueta: 'Teléfono del reportante',
               teclado: TextInputType.phone,
               requerido: true,
+              espacioInferior: 0,
               validator: (valor) => _validarTelefono(valor, requerido: true),
             ),
           ],
         );
-      case 'Compañía de Gas (Convenio)':
+      case 'compañia_Gas':
         return Column(
           children: [
-            _campoTexto(id: 'solicitante:gas_compania', etiqueta: 'Compañía'),
+            _campoTexto(
+              id: 'solicitante:gas_compania',
+              etiqueta: 'Nombre de la compañía',
+            ),
             _campoTexto(
               id: 'solicitante:gas_habla',
-              etiqueta: 'Nombre del que habla',
+              etiqueta: 'Nombre del operador',
             ),
             _campoTexto(
               id: 'solicitante:gas_reporto',
-              etiqueta: 'Nombre del que reportó',
+              etiqueta: 'Nombre del reportante',
             ),
             _campoTexto(
               id: 'solicitante:gas_telefono',
               etiqueta: 'Teléfono del reportante',
-              sugerencia: '415 888 9999',
               teclado: TextInputType.phone,
+              espacioInferior: 0,
               validator: (valor) => _validarTelefono(valor, requerido: false),
             ),
           ],
@@ -510,6 +508,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
                           if (!seleccionada) {
                             _cambiarSeleccionUnidad(unidad);
                           } else {
+                            // ignore: invalid_use_of_protected_member
                             setState(() => _unidadActiva = unidad);
                           }
                         },
@@ -543,6 +542,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         _SelectorPrioridad(
           prioridadActual: _prioridadSeleccionada,
           alSeleccionar: (prioridad) {
+            // ignore: invalid_use_of_protected_member
             setState(() => _prioridadSeleccionada = prioridad);
           },
         ),
@@ -634,30 +634,10 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
               bloque.$3,
               desconocida
                   ? 'Cantidad desconocida'
-                  : cantidad.ifEmpty('Sin capturar'),
+                  : cantidad.ifEmpty('Pendiente de completar'),
             ),
           );
         }
-      }
-      final peligrosos = _selecciones[id('materiales_peligrosos')];
-      detalles.add(
-        MapEntry(
-          '¿Hay cilindros, tanques o materiales peligrosos?',
-          peligrosos ?? 'Sin seleccionar',
-        ),
-      );
-      if (peligrosos == 'Sí') {
-        detalles.addAll([
-          MapEntry(
-            '¿Qué materiales o sustancias están involucrados?',
-            _valor(id('sustancias_peligrosas')).ifEmpty('Sin capturar'),
-          ),
-          MapEntry(
-            '¿En qué área se encuentran?',
-            _valor(id('ubicacion_materiales_peligrosos'))
-                .ifEmpty('Sin capturar'),
-          ),
-        ]);
       }
       detalles.add(
         MapEntry(
@@ -761,6 +741,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
               controlAffinity: ListTileControlAffinity.leading,
               value: _confirmacionMarcada,
               onChanged: (valor) {
+                // ignore: invalid_use_of_protected_member
                 setState(() => _confirmacionMarcada = valor ?? false);
               },
               title: const Text(
@@ -830,17 +811,15 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
   }
 
   Widget _construirDropdownSolicitante() {
-    final seleccionado = _tipoSolicitante == 'Reporte directo'
-        ? 'Persona (Civil)'
-        : _tipoSolicitante;
     return _DropdownSire<String>(
-      valor: seleccionado,
+      valor: _tipoSolicitante,
       sugerencia: 'Selecciona una opción',
       opciones: _etiquetasTipoSolicitante.entries
           .map((entrada) => MapEntry(entrada.key, entrada.value))
           .toList(),
       claveCampo: _claveSolicitante,
       mostrarError: _mostrarErrores && _tipoSolicitante == null,
+      // ignore: invalid_use_of_protected_member
       alCambiar: (valor) => setState(() => _tipoSolicitante = valor),
     );
   }
@@ -964,7 +943,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       style: const TextStyle(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
-        color: ColoresApp.atenuado,
+        color: ColoresApp.tinta,
       ),
     );
   }

@@ -26,18 +26,19 @@ class EtiquetaSeccion extends StatelessWidget {
 /// Etiqueta que va arriba de un campo o grupo de opciones.
 class EtiquetaCampo extends StatelessWidget {
   final String texto;
+  final Color color;
 
-  const EtiquetaCampo(this.texto, {super.key});
+  const EtiquetaCampo(
+    this.texto, {
+    super.key,
+    this.color = ColoresApp.atenuado,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Text(
       texto,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.bold,
-        color: ColoresApp.atenuado,
-      ),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
     );
   }
 }
@@ -164,34 +165,39 @@ class BloqueCampoConCasilla extends StatelessWidget {
     required this.textoCasilla,
     required this.seleccionado,
     required this.alCambiar,
+    this.colorFondo,
   });
 
   final Widget contenido;
   final String textoCasilla;
   final bool seleccionado;
   final ValueChanged<bool> alCambiar;
+  final Color? colorFondo;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       decoration: BoxDecoration(
-        color: ColoresApp.fondo,
-        border: Border.all(color: ColoresApp.linea),
+        color: colorFondo ?? ColoresApp.fondo,
+        border: Border.all(color: ColoresApp.bordeBloque, width: 1.25),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           contenido,
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(textoCasilla),
-            value: seleccionado,
-            controlAffinity: ListTileControlAffinity.leading,
-            onChanged: (valor) {
-              if (valor != null) alCambiar(valor);
-            },
+          Material(
+            color: Colors.transparent,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(textoCasilla),
+              value: seleccionado,
+              controlAffinity: ListTileControlAffinity.leading,
+              onChanged: (valor) {
+                if (valor != null) alCambiar(valor);
+              },
+            ),
           ),
         ],
       ),
