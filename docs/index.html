@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f35">
+  <meta name="description" content="Información y descarga de la aplicación SIRE para Android.">
+  <title>SIRE | Descarga de la aplicación</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #101f35;
+      --navy-2: #1b3453;
+      --blue: #1769aa;
+      --gold: #e1ad43;
+      --ink: #1c2938;
+      --muted: #5d6c7c;
+      --line: #dce4ec;
+      --surface: #ffffff;
+      --background: #f3f6fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top right, #e5edf6 0, transparent 34rem), var(--background);
+      line-height: 1.6;
+    }
+    a { color: inherit; }
+    .topbar {
+      background: var(--navy);
+      color: #fff;
+      border-bottom: 4px solid var(--gold);
+    }
+    .topbar-inner, main, footer {
+      width: min(1040px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+    .topbar-inner {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: .08em; }
+    .brand-mark {
+      width: 38px; height: 38px; border: 2px solid var(--gold); border-radius: 11px;
+      display: grid; place-items: center; color: var(--gold); font-weight: 900;
+    }
+    .top-note { color: #d7e0eb; font-size: .9rem; }
+    main { padding: 62px 0 48px; }
+    .hero {
+      background: linear-gradient(135deg, var(--navy), var(--navy-2));
+      color: #fff; border-radius: 24px; padding: clamp(28px, 6vw, 58px);
+      box-shadow: 0 18px 44px rgba(16, 31, 53, .14);
+      position: relative; overflow: hidden;
+    }
+    .hero::after {
+      content: ""; position: absolute; width: 260px; height: 260px; right: -90px; top: -100px;
+      border: 1px solid rgba(225,173,67,.38); border-radius: 50%;
+      box-shadow: 0 0 0 26px rgba(225,173,67,.05), 0 0 0 54px rgba(225,173,67,.04);
+      pointer-events: none;
+    }
+    .eyebrow { color: #f0c96f; font-size: .78rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 12px 0 14px; font-size: clamp(2.3rem, 7vw, 4rem); line-height: 1.05; letter-spacing: -.04em; }
+    .hero p { max-width: 640px; margin: 0; color: #e1e9f2; font-size: 1.08rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; position: relative; z-index: 1; }
+    .button {
+      min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      padding: 12px 19px; border-radius: 12px; text-decoration: none; font-weight: 750;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .button:hover { transform: translateY(-2px); }
+    .button-primary { color: #172338; background: var(--gold); box-shadow: 0 8px 20px rgba(225,173,67,.2); }
+    .button-secondary { color: #fff; border: 1px solid rgba(255,255,255,.34); background: rgba(255,255,255,.06); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: 0 8px 24px rgba(16,31,53,.04); }
+    .card h2 { margin: 0 0 8px; font-size: 1.12rem; color: var(--navy); }
+    .card p { margin: 0; color: var(--muted); }
+    .icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 15px; background: #edf3f9; color: var(--blue); font-size: 1.2rem; }
+    .notice { margin-top: 20px; padding: 18px 20px; border: 1px solid #eed9a7; border-left: 4px solid var(--gold); border-radius: 12px; background: #fffaf0; color: #5d4a22; }
+    .notice strong { color: #473711; }
+    .notice p { margin: 5px 0 0; }
+    footer { padding: 0 0 32px; color: var(--muted); font-size: .88rem; text-align: center; }
+    footer a { color: var(--blue); text-decoration: none; }
+    @media (max-width: 700px) {
+      .top-note { display: none; }
+      main { padding-top: 30px; }
+      .grid { grid-template-columns: 1fr; }
+      .hero { border-radius: 18px; }
+      .button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-mark">S</span><span>SIRE</span></div>
+      <div class="top-note">Información de la aplicación</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="eyebrow">Sistema SIRE</div>
+      <h1 id="page-title">Registro y seguimiento de emergencias</h1>
+      <p>Aplicación de apoyo para organizar la información de los reportes, consultar los detalles de los servicios y dar seguimiento a las actividades registradas.</p>
+      <div class="actions">
+        <a class="button button-primary" href="https://github.com/urielramgonz-rgb/sire-URG/releases/latest/download/SIRE.apk">
+          <span aria-hidden="true">↓</span> Descargar aplicación para Android
+        </a>
+        <a class="button button-secondary" href="https://github.com/urielramgonz-rgb/sire-URG/releases/latest">
+          Consultar versión e instrucciones
+        </a>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Información de la aplicación">
+      <article class="card">
+        <div class="icon" aria-hidden="true">▤</div>
+        <h2>Registro de servicios</h2>
+        <p>Captura la categoría, los detalles y la ubicación de cada emergencia en un formulario organizado.</p>
+      </article>
+      <article class="card">
+        <div class="icon" aria-hidden="true">⌖</div>
+        <h2>Control de recursos</h2>
+        <p>Consulta la información registrada sobre las unidades y el personal asignado a cada servicio.</p>
+      </article>
+      <article class="card">
+        <div class="icon" aria-hidden="true">◷</div>
+        <h2>Seguimiento cronológico</h2>
+        <p>Registra los principales momentos del servicio para facilitar su consulta y revisión posterior.</p>
+      </article>
+      <article class="card">
+        <div class="icon" aria-hidden="true">▣</div>
+        <h2>Versiones</h2>
+        <p>Consulta las notas de cada versión y descarga el archivo disponible desde la sección de lanzamientos del proyecto.</p>
+      </article>
+    </section>
+
+    <aside class="notice" aria-label="Aviso importante">
+      <strong>Versión de prueba</strong>
+      <p>Esta aplicación se encuentra en desarrollo y evaluación. No debe utilizarse como medio único para recibir, transmitir o coordinar emergencias reales. Para cualquier servicio real, deben mantenerse los procedimientos y canales oficiales de la organización.</p>
+    </aside>
+  </main>
+
+  <footer>
+    <p>SIRE · <a href="https://github.com/urielramgonz-rgb/sire-URG">Consultar el proyecto en GitHub</a></p>
+  </footer>
+</body>
+</html>
