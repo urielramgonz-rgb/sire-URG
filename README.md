@@ -498,9 +498,15 @@ Las capturas de la versión anterior se conservan en el [historial del README](h
 
 ## Descarga de la aplicación
 
-La distribución para Android se realizará mediante [GitHub Releases](https://github.com/urielramgonz-rgb/sire-URG/releases). La disponibilidad del archivo instalable depende de los lanzamientos publicados.
+**SIRE v1.0.0 — Android**
 
-El repositorio incluye una [página de información y descarga](docs/index.html). La publicación de la APK definitiva y la verificación del enlace de descarga siguen pendientes.
+- [Página pública de presentación y descarga](https://urielramgonz-rgb.github.io/sire-URG/)
+- [Descargar SIRE.apk (52.7 MB)](https://github.com/urielramgonz-rgb/sire-URG/releases/download/v1.0.0/SIRE.apk)
+- [Consultar notas del lanzamiento y versiones](https://github.com/urielramgonz-rgb/sire-URG/releases/tag/v1.0.0)
+
+La aplicación se distribuye mediante GitHub Pages y GitHub Releases. La página pública y la descarga de la APK se comprobaron el 14 de diciembre de 2026.
+
+Esta versión académica está destinada a demostración y evaluación funcional. Se compiló en modo release con la configuración de firma de depuración del proyecto. La comprobación de instalación de esta APK y la validación integral en dispositivos físicos siguen pendientes.
 
 ## Créditos
 
