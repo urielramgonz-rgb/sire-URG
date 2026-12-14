@@ -1,7 +1,10 @@
-/// Rol de acceso. El modelo actual no define un rol de administración.
+import 'funcion_operativa.dart';
+
+/// Roles de acceso a las áreas principales de la aplicación.
 enum RolUsuario {
   central('Central'),
-  campo('Campo');
+  campo('Campo'),
+  administrador('Administrador');
 
   const RolUsuario(this.etiqueta);
 
@@ -16,6 +19,8 @@ class Usuario {
     required this.telefono,
     required this.nombre,
     required this.rol,
+    this.rolesAdicionales = const {},
+    this.funciones = const {},
     this.unidad,
     this.activo = true,
   });
@@ -27,9 +32,19 @@ class Usuario {
   final String nombreUsuario;
   final String correoElectronico;
   final String telefono;
+
+  /// Rol principal de acceso a la aplicación.
   final RolUsuario rol;
 
-  /// Unidad asignada (solo personal de Campo).
+  /// Permisos adicionales de la cuenta, por ejemplo Central y Administrador.
+  final Set<RolUsuario> rolesAdicionales;
+
+  /// Funciones operativas autorizadas por Administración.
+  /// Las cuentas de Campo solo pueden tener Bombero o Maquinista.
+  final Set<FuncionOperativa> funciones;
+
+  /// Unidad de referencia heredada; una persona puede cambiar de unidad
+  /// entre servicios y la asignación actual vive en el reporte.
   final String? unidad;
   final bool activo;
 
@@ -39,9 +54,31 @@ class Usuario {
   bool coincideCon(String entrada) =>
       normalizar(nombreUsuario) == normalizar(entrada);
 
-  /// Indica si el usuario puede recibir y atender servicios.
-  bool canTakeService() => activo && rol == RolUsuario.campo && unidad != null;
+  bool tieneRol(RolUsuario buscado) =>
+      rol == buscado || rolesAdicionales.contains(buscado);
+
+  bool get puedeAdministrarPersonal =>
+      activo && tieneRol(RolUsuario.administrador);
+
+  /// Campo necesita una función operativa asignada antes de acceder a reportes.
+  bool canTakeService() =>
+      activo &&
+      tieneRol(RolUsuario.campo) &&
+      (funciones.contains(FuncionOperativa.bombero) ||
+          funciones.contains(FuncionOperativa.maquinista));
 
   /// Solo Central activa registra y asigna servicios nuevos.
-  bool get puedeCrearServicios => activo && rol == RolUsuario.central;
+  bool get puedeCrearServicios => activo && tieneRol(RolUsuario.central);
+
+  Usuario conFuncionesOperativas(Set<FuncionOperativa> nuevas) => Usuario(
+    nombreUsuario: nombreUsuario,
+    correoElectronico: correoElectronico,
+    telefono: telefono,
+    nombre: nombre,
+    rol: rol,
+    rolesAdicionales: rolesAdicionales,
+    funciones: Set.unmodifiable(nuevas),
+    unidad: unidad,
+    activo: activo,
+  );
 }

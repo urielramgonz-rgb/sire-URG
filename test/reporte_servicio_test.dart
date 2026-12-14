@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sire/modelos/enums.dart';
 import 'package:sire/modelos/reporte_servicio.dart';
+
 import 'soporte.dart';
 
 void main() {
@@ -16,16 +17,13 @@ void main() {
     ];
 
     for (var marcados = 1; marcados <= 6; marcados++) {
-      test(
-        'con $marcados tiempo(s) registrado(s) el estado es '
-        '${esperados[marcados - 1].etiqueta}',
-        () {
-          final reporte = reportePrueba(
-            cronologia: cronologiaConMarcas(marcados),
-          );
-          expect(reporte.estado, esperados[marcados - 1]);
-        },
-      );
+      test('con $marcados tiempo(s) registrado(s) el estado es '
+          '${esperados[marcados - 1].etiqueta}', () {
+        final reporte = reportePrueba(
+          cronologia: cronologiaConMarcas(marcados),
+        );
+        expect(reporte.estado, esperados[marcados - 1]);
+      });
     }
 
     test('sin ningún tiempo el servicio figura como asignado', () {
@@ -34,16 +32,19 @@ void main() {
     });
 
     test('solo está cerrado cuando se marca el fin del servicio', () {
-      expect(reportePrueba(cronologia: cronologiaConMarcas(5)).cerrado, isFalse);
+      expect(
+        reportePrueba(cronologia: cronologiaConMarcas(5)).cerrado,
+        isFalse,
+      );
       expect(reportePrueba(cronologia: cronologiaConMarcas(6)).cerrado, isTrue);
     });
   });
 
   group('Línea de tiempo', () {
-    test('la línea inicial solo trae registrado el envío del reporte', () {
+    test('la línea inicial registra la creación del reporte', () {
       final lineas = EventoCronologia.lineaInicial(horaBase);
       expect(lineas.length, EstatusServicio.values.length);
-      expect(lineas.first.estatus, EstatusServicio.alertaEnviada);
+      expect(lineas.first.estatus, EstatusServicio.reporteRegistrado);
       expect(lineas.first.completado, isTrue);
       expect(lineas.first.marcadoEn, horaBase);
       expect(lineas.skip(1).every((evento) => !evento.completado), isTrue);
@@ -59,7 +60,10 @@ void main() {
 
     test('el siguiente pendiente es el primero sin registrar', () {
       final reporte = reportePrueba(cronologia: cronologiaConMarcas(3));
-      expect(reporte.siguientePendiente?.estatus, EstatusServicio.inicioAtencion);
+      expect(
+        reporte.siguientePendiente?.estatus,
+        EstatusServicio.inicioAtencion,
+      );
     });
 
     test('sin pendientes, siguientePendiente es null', () {
@@ -123,7 +127,6 @@ void main() {
       expect(nuevo.id, original.id);
       expect(nuevo.folio, '1234');
       expect(nuevo.unidadesAsignadas, original.unidadesAsignadas);
-      expect(nuevo.prioridad, original.prioridad);
     });
 
     test('conDatosServicio conserva la cronología', () {
@@ -153,17 +156,8 @@ void main() {
     });
 
     test('toString devuelve la etiqueta legible', () {
-      expect(PrioridadServicio.alta.toString(), 'Alta');
       expect(EstadoServicio.enCamino.toString(), 'En camino');
       expect(EstatusServicio.salidaBase.toString(), 'Salida de base');
-    });
-
-    test('la prioridad tiene tres niveles', () {
-      expect(PrioridadServicio.values.map((p) => p.etiqueta), [
-        'Baja',
-        'Media',
-        'Alta',
-      ]);
     });
   });
 }

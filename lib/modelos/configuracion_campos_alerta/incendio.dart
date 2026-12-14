@@ -43,7 +43,7 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       'Generalizada',
       'Desconocida',
     ]),
-    CampoAlerta.siNo('personas', '¿Hay personas dentro o atrapadas?'),
+    CampoAlerta.siNo('personas_dentro', '¿Hay personas dentro?'),
     CampoAlerta.siNo(
       'cilindros',
       '¿Hay cilindros de gas o materiales peligrosos?',
@@ -73,7 +73,7 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       opcional: true,
       unidad: 'niveles',
     ),
-    CampoAlerta.siNo('personas', '¿Hay personas dentro o atrapadas?'),
+    CampoAlerta.siNo('personas_dentro', '¿Hay personas dentro?'),
     CampoAlerta.cantidad(
       'personas_riesgo',
       'Número estimado de personas en riesgo',
@@ -109,7 +109,7 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       opcional: true,
       permiteDesconocido: true,
     ),
-    CampoAlerta.siNo('personas', '¿Hay personas dentro o atrapadas?'),
+    CampoAlerta.siNo('personas_dentro', '¿Hay personas dentro?'),
     CampoAlerta.siNo('derrame', '¿Existe derrame de combustible?'),
     CampoAlerta.siNo(
       'propagacion',
@@ -218,7 +218,7 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       'recipientes',
       '¿Hay cilindros, tanques o recipientes expuestos?',
     ),
-    CampoAlerta.siNo('personas', '¿Hay personas dentro o atrapadas?'),
+    CampoAlerta.siNo('personas_dentro', '¿Hay personas dentro?'),
     CampoAlerta.siNo(
       'construcciones',
       '¿El fuego amenaza construcciones contiguas?',
@@ -233,7 +233,7 @@ const Map<String, List<CampoAlerta>> _camposIncendio = {
       'Generalizada',
       'Desconocida',
     ]),
-    CampoAlerta.siNo('personas', '¿Hay personas atrapadas o en riesgo?'),
+    CampoAlerta.siNo('personas_riesgo', '¿Hay personas en riesgo?'),
     CampoAlerta.siNo('materiales', '¿Hay materiales peligrosos?'),
     CampoAlerta.siNo('propagacion', '¿Existe propagación?'),
   ],

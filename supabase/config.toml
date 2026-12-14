@@ -1,0 +1,9 @@
+project_id = "sire"
+
+[auth]
+enable_signup = false
+
+[functions.administrar-personal]
+# La función verifica el token de usuario con Supabase Auth y exige un
+# perfil administrador activo antes de usar la credencial del servidor.
+verify_jwt = false

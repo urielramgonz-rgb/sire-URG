@@ -4,7 +4,9 @@ import 'package:sire/datos/repositorio_bitacora.dart';
 import 'package:sire/datos/repositorio_reportes.dart';
 import 'package:sire/modelos/entrada_bitacora.dart';
 import 'package:sire/modelos/enums.dart';
+import 'package:sire/modelos/reporte_servicio.dart';
 import 'package:sire/modelos/usuario.dart';
+
 import 'soporte.dart';
 
 void main() {
@@ -17,6 +19,37 @@ void main() {
       reportes: [reportePrueba()],
       bitacora: bitacora,
     );
+  });
+
+  test('asigna un folio mensual por incidente y conserva el vínculo C4', () {
+    ReporteServicio incidente(String id, DateTime fecha) => reportePrueba(
+      id: id,
+      folio: '',
+      unidades: const ['BYP01', 'BYP02'],
+      cronologia: EventoCronologia.lineaInicial(fecha),
+    );
+
+    final diciembre = incidente('dic-1', DateTime(2026, 12, 31, 23));
+    final otroDiciembre = incidente('dic-2', DateTime(2026, 12, 31, 23));
+    final enero = incidente('ene-1', DateTime(2027, 1, 1, 1));
+    expect(repo.agregar(diciembre, creadoPor: usuarioCentral), isTrue);
+    expect(repo.agregar(diciembre, creadoPor: usuarioCentral), isFalse);
+    expect(repo.agregar(otroDiciembre, creadoPor: usuarioCentral), isTrue);
+    expect(repo.agregar(enero, creadoPor: usuarioCentral), isTrue);
+    expect(repo.porId('dic-2')!.folioSire, '2026-12-002');
+    expect(repo.porId('ene-1')!.folioSire, '2027-01-001');
+    expect(
+      repo.actualizarFolioC4(
+        id: 'dic-1',
+        folio: '4582',
+        usuario: usuarioCentral,
+      ),
+      isTrue,
+    );
+    final guardado = repo.porId('dic-1')!;
+    expect(guardado.folioSire, '2026-12-001');
+    expect(guardado.folio, '4582');
+    expect(guardado.unidadesAsignadas, ['BYP01', 'BYP02']);
   });
 
   String? marcar(
@@ -254,10 +287,7 @@ void main() {
         bitacora: bitacora,
       );
       expect(marcar(EstatusServicio.salidaBase, id: 'a'), isNull);
-      expect(
-        marcar(EstatusServicio.salidaBase, id: 'b'),
-        contains('permiso'),
-      );
+      expect(marcar(EstatusServicio.salidaBase, id: 'b'), contains('permiso'));
     });
   });
 
@@ -271,13 +301,19 @@ void main() {
 
     test('el folio se compara sin espacios ni mayúsculas', () {
       final repetido = reportePrueba(id: 't-2', folio: ' 9001 ');
-      expect(repo.agregar(repetido), isFalse);
+      expect(repo.agregar(repetido, creadoPor: usuarioCentral), isFalse);
 
       repo = ReportesRepositorio.paraPruebas(
         reportes: [reportePrueba(folio: 'abc')],
         bitacora: bitacora,
       );
-      expect(repo.agregar(reportePrueba(id: 't-2', folio: 'ABC')), isFalse);
+      expect(
+        repo.agregar(
+          reportePrueba(id: 't-2', folio: 'ABC'),
+          creadoPor: usuarioCentral,
+        ),
+        isFalse,
+      );
     });
 
     test('acepta un folio nuevo y lo deja en la bitácora', () {
@@ -290,9 +326,16 @@ void main() {
       expect(entradas.single.usuario, 'Central Uno');
     });
 
-    test('sin usuario, la alta queda atribuida al sistema', () {
-      repo.agregar(reportePrueba(id: 't-2', folio: '9002'));
-      expect(bitacora.deServicio('t-2').single.usuario, 'Sistema');
+    test('una cuenta de Campo no puede crear una alerta', () {
+      expect(
+        repo.agregar(
+          reportePrueba(id: 't-2', folio: '9002'),
+          creadoPor: usuarioCampo,
+        ),
+        isFalse,
+      );
+      expect(repo.reportes.length, 1);
+      expect(bitacora.entradas, isEmpty);
     });
   });
 
@@ -324,6 +367,7 @@ void main() {
         corporaciones: const [],
         unidades: const [],
         cierre: '',
+        usuario: usuarioCampo,
       );
 
       editar('Versión 1');
@@ -345,7 +389,10 @@ void main() {
     });
 
     test('publicar un servicio inexistente devuelve false', () {
-      expect(repo.publicarDatosServicio('no-existe'), isFalse);
+      expect(
+        repo.publicarDatosServicio('no-existe', usuario: usuarioCampo),
+        isFalse,
+      );
       expect(bitacora.entradas, isEmpty);
     });
 
@@ -356,6 +403,7 @@ void main() {
         corporaciones: const [],
         unidades: const [],
         cierre: '',
+        usuario: usuarioCampo,
       );
       repo.publicarDatosServicio('t-1', usuario: usuarioCampo);
 

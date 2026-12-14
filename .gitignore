@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/sire.supabase.json
 
 # Symbolication related
 app.*.symbols
@@ -46,3 +47,23 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Archivos de configuración privada
+.env
+.env.*
+!.env.example
+/sire.supabase.json
+
+# Archivos de compilación y distribución
+/outputs/
+*.apk
+*.aab
+
+# Llaves privadas y firma de Android
+*.jks
+*.keystore
+key.properties
+
+# Archivos temporales de Supabase
+/supabase/.temp/
+/supabase/.branches/

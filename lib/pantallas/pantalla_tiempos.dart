@@ -25,8 +25,7 @@ class PantallaTiempos extends StatelessWidget {
 
   bool _puedeMarcar(ReporteServicio actual, Usuario? usuario) {
     if (usuario == null || actual.cerrado) return false;
-    return usuario.canTakeService() &&
-        actual.unidadesAsignadas.contains(usuario.unidad);
+    return usuario.canTakeService() && actual.incluyePersonal(usuario);
   }
 
   Future<void> _marcar(
@@ -91,7 +90,7 @@ class PantallaTiempos extends StatelessWidget {
             child: Column(
               children: [
                 BarraSuperiorSire(
-                  titulo: 'Servicio ${actual.folioVisible}',
+                  titulo: 'Servicio ${actual.referenciaVisible}',
                   mostrarAtras: true,
                   widgetFinal: const ChipConexion(enLinea: false),
                 ),

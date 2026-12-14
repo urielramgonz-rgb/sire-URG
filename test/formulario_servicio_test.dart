@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sire/datos/autenticacion.dart';
 import 'package:sire/datos/repositorio_reportes.dart';
 import 'package:sire/modelos/enums.dart';
 import 'package:sire/modelos/reporte_servicio.dart';
 import 'package:sire/pantallas/pantalla_formulario_servicio.dart';
 
+import 'soporte.dart';
+
 void main() {
   final repositorio = ReportesRepositorio.instancia;
+  final autenticacion = Autenticacion.instancia;
+
+  setUp(() {
+    autenticacion.iniciarSesion('juan.gonzalez', '5678');
+  });
+
+  tearDown(autenticacion.cerrarSesion);
 
   ReporteServicio crearReporteNuevo() {
     final reporte = ReporteServicio(
@@ -20,12 +30,11 @@ void main() {
       solicitante: 'Central SMA',
       datosSolicitante: const {},
       unidadesAsignadas: const ['BYP01'],
-      prioridad: PrioridadServicio.media,
       personal: const [],
       apoyoExterno: 'No especificado',
       cronologia: EventoCronologia.lineaInicial(DateTime.now()),
     );
-    expect(repositorio.agregar(reporte), isTrue);
+    expect(repositorio.agregar(reporte, creadoPor: usuarioCentral), isTrue);
     return reporte;
   }
 
@@ -179,6 +188,7 @@ void main() {
       corporaciones: const ['Cruz Roja'],
       unidades: const [],
       cierre: '',
+      usuario: usuarioCampo,
     );
     expect(
       repositorio.reportesParaCentral
@@ -187,13 +197,17 @@ void main() {
       'Primera versión',
     );
 
-    expect(repositorio.publicarDatosServicio(reporte.id), isTrue);
+    expect(
+      repositorio.publicarDatosServicio(reporte.id, usuario: usuarioCampo),
+      isTrue,
+    );
     repositorio.actualizarDatosServicio(
       id: reporte.id,
       eventos: 'Borrador posterior',
       corporaciones: const ['Protección Civil'],
       unidades: const [],
       cierre: 'Cierre en borrador',
+      usuario: usuarioCampo,
     );
 
     expect(repositorio.porId(reporte.id)!.eventosCampo, 'Borrador posterior');
@@ -226,10 +240,14 @@ void main() {
       choque.cronologia.map((evento) => evento.estatus).toList(),
       EstatusServicio.values,
     );
-    expect(
-      choque.cronologia.map((evento) => evento.completado).toList(),
-      [true, true, true, true, false, false],
-    );
+    expect(choque.cronologia.map((evento) => evento.completado).toList(), [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
 
     for (final id in ['demo-0154', 'demo-0155', 'demo-0156', 'demo-0157']) {
       expect(repositorio.porId(id)!.cronologia, hasLength(6));

@@ -10,16 +10,8 @@ final List<String> _unidadesDisponibles = const [
   'BYP06',
 ];
 
-const List<String> _rangosApoyo = [
-  'Bombero',
-  'Aspirante',
-  'Cadete',
-  'Radio Operador',
-];
-
 final Map<String, String> _etiquetasTipoSolicitante = const {
   'c4': 'C4',
-  'elemento_BYP': 'Elemento BYP',
   'persona': 'Reporte directo',
   'compañia_Gas': 'Compañía de Gas',
 };

@@ -5,12 +5,15 @@ import '../componentes/widgets_comunes.dart';
 import '../componentes/widgets_formulario.dart';
 import '../componentes/barra_superior.dart';
 import '../datos/autenticacion.dart';
+import '../datos/repositorio_guardia_temporal.dart';
 import '../datos/repositorio_reportes.dart';
 import '../modelos/enums.dart';
 import '../modelos/reporte_servicio.dart';
 import 'pantalla_nueva_alerta.dart';
+import 'pantalla_guardia.dart';
 import 'pantalla_sincronizacion.dart';
 import 'pantalla_bitacora.dart';
+import 'pantalla_administrar_personal.dart';
 import 'pantalla_seguridad.dart';
 
 /// S2 · Panel de servicios (Perfil Central / Radio-operador).
@@ -24,8 +27,9 @@ class PantallaPanelCentral extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repositorio = ReportesRepositorio.instancia;
+    final guardia = RepositorioGuardiaTemporal.instancia;
     return AnimatedBuilder(
-      animation: repositorio,
+      animation: Listenable.merge([repositorio, guardia]),
       builder: (context, _) {
         final reportes = repositorio.reportesParaCentral;
         final activos = reportes.where((reporte) => !reporte.cerrado).toList();
@@ -69,6 +73,71 @@ class PantallaPanelCentral extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      if (usuario?.puedeAdministrarPersonal == true) ...[
+                        Card(
+                          color: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: const BorderSide(
+                              color: ColoresApp.linea,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: ColoresApp.azulClaro,
+                              child: Icon(
+                                Icons.admin_panel_settings_outlined,
+                                color: ColoresApp.azulMarino,
+                              ),
+                            ),
+                            title: const Text(
+                              'Administrar perfiles',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: const Text(
+                              'Asignar funciones a cuentas de Campo',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => _abrir(
+                              context,
+                              const PantallaAdministrarPersonal(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Card(
+                        color: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: const BorderSide(
+                            color: ColoresApp.linea,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: ColoresApp.azulClaro,
+                            child: Icon(
+                              Icons.groups_outlined,
+                              color: ColoresApp.azulMarino,
+                            ),
+                          ),
+                          title: const Text(
+                            'Administrar guardia',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${guardia.cantidadEnGuardia} personas en guardia',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _abrir(context, const PantallaGuardia()),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -99,7 +168,7 @@ class PantallaPanelCentral extends StatelessWidget {
                           _FilaServicio(
                             punto: _colorEstado(reporte.estado),
                             titulo:
-                                '${reporte.folioVisible} · ${reporte.subcategoria}',
+                                '${reporte.referenciaVisible} · ${reporte.subcategoria}',
                             subtitulo:
                                 '${reporte.categoria} · ${reporte.unidadesTexto} · ${reporte.estado}',
                             colorSubtitulo: _colorEstado(reporte.estado),
@@ -118,7 +187,7 @@ class PantallaPanelCentral extends StatelessWidget {
                           _FilaServicio(
                             punto: _colorEstado(reporte.estado),
                             titulo:
-                                '${reporte.folioVisible} · ${reporte.subcategoria}',
+                                '${reporte.referenciaVisible} · ${reporte.subcategoria}',
                             subtitulo:
                                 '${reporte.categoria} · ${reporte.unidadesTexto} · ${reporte.estado}',
                             colorSubtitulo: _colorEstado(reporte.estado),
@@ -193,7 +262,7 @@ class _TarjetaServicioCentral extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${reporte.folioVisible} · ${reporte.subcategoria}',
+                    '${reporte.referenciaVisible} · ${reporte.subcategoria}',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

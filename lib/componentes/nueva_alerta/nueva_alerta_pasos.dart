@@ -8,10 +8,12 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       case 1:
         return _pasoDetalles();
       case 2:
-        return _pasoReporteYUbicacion();
+        return _pasoUbicacion();
       case 3:
-        return _pasoUnidadesYPrioridad();
+        return _pasoReportante();
       case 4:
+        return _pasoUnidadesYTripulacion();
+      case 5:
         return _pasoResumen();
       default:
         return const SizedBox.shrink();
@@ -67,28 +69,50 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
 
     final campos =
         ConfiguracionCamposAlerta.porCategoria[categoria]?[subtipo] ?? const [];
+    final configuracionPersonas = ConfiguracionSeccionPersonas.para(
+      categoria,
+      subtipo,
+    );
+    final hijos = <Widget>[
+      _tituloSeccion(Icons.assignment_outlined, 'Detalles de la emergencia'),
+      _ResumenEmergencia(categoria: categoria, subtipo: subtipo),
+      const SizedBox(height: 16),
+    ];
+    var seccionPersonasAgregada = false;
 
+    void agregarSeccionPersonas() {
+      if (configuracionPersonas == null || seccionPersonasAgregada) return;
+      hijos.add(_seccionPersonas(categoria, subtipo, configuracionPersonas));
+      seccionPersonasAgregada = true;
+    }
+
+    for (final campo in campos) {
+      if (configuracionPersonas?.camposReemplazados.contains(campo.id) ??
+          false) {
+        agregarSeccionPersonas();
+        continue;
+      }
+
+      hijos.add(
+        categoria == 'INCENDIO' && subtipo == 'Industrial'
+            ? _construirCampoIndustrial(campo)
+            : _construirCampoAlerta(
+                campo,
+                _idCampoEmergencia(categoria, subtipo, campo.id),
+              ),
+      );
+      if (configuracionPersonas?.insertarDespuesDe == campo.id) {
+        agregarSeccionPersonas();
+      }
+    }
+    agregarSeccionPersonas();
+
+    if (categoria == 'INCENDIO' && subtipo == 'Industrial') {
+      hijos.addAll(_seccionIndustrial());
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _tituloSeccion(Icons.assignment_outlined, 'Detalles de la emergencia'),
-        _ResumenEmergencia(categoria: categoria, subtipo: subtipo),
-        const SizedBox(height: 16),
-        for (final campo in campos) ...[
-          categoria == 'INCENDIO' && subtipo == 'Industrial'
-              ? _construirCampoIndustrial(campo)
-              : _construirCampoAlerta(
-                  campo,
-                  _idCampoEmergencia(categoria, subtipo, campo.id),
-                ),
-          if (categoria == 'INCENDIO' &&
-              subtipo == 'Industrial' &&
-              campo.id == 'propagacion')
-            _seccionPersonasIndustrial(),
-        ],
-        if (categoria == 'INCENDIO' && subtipo == 'Industrial')
-          ..._seccionIndustrial(),
-      ],
+      children: hijos,
     );
   }
 
@@ -151,15 +175,19 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     );
   }
 
-  Widget _seccionPersonasIndustrial() {
+  Widget _seccionPersonas(
+    String categoria,
+    String subtipo,
+    ConfiguracionSeccionPersonas configuracion,
+  ) {
     final atrapadas = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
+      categoria,
+      subtipo,
       'personas_atrapadas',
     );
     final lesionadas = _idCampoEmergencia(
-      'INCENDIO',
-      'Industrial',
+      categoria,
+      subtipo,
       'personas_lesionadas',
     );
     final claveCantidadAtrapadas = ValueKey('$atrapadas:cantidad');
@@ -177,8 +205,8 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: SeccionInformacionPersonas(
-        mostrarAtrapadas: true,
-        mostrarLesionadas: true,
+        mostrarAtrapadas: configuracion.mostrarAtrapadas,
+        mostrarLesionadas: configuracion.mostrarLesionadas,
         respuestaAtrapadas: _selecciones[atrapadas],
         respuestaLesionadas: _selecciones[lesionadas],
         cantidadAtrapadas: _controlador('$atrapadas:cantidad'),
@@ -273,46 +301,10 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     _selecciones.remove('$id:desconocido');
   }
 
-  Widget _pasoReporteYUbicacion() {
+  Widget _pasoUbicacion() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _tituloSeccion(Icons.person_outline, 'Folio y datos del reporte'),
-        _bloqueReporte(
-          _campoTexto(
-            id: 'general:folio',
-            etiqueta: 'Folio C4',
-            espacioInferior: 0,
-            validator: _validarFolio,
-          ),
-        ),
-        _bloqueReporte(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _campoConEtiqueta(
-                '¿Quién reporta?',
-                _construirDropdownSolicitante(),
-                espacioInferior: 0,
-              ),
-              if (_mostrarErrores && _tipoSolicitante == null)
-                _errorSeleccion('Selecciona una opción.'),
-              if (_tipoSolicitante != null) const SizedBox(height: 10),
-              KeyedSubtree(
-                key: ValueKey('solicitante_$_tipoSolicitante'),
-                child: _construirCamposSolicitante(),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Divider(
-            height: 1,
-            thickness: 1.25,
-            color: ColoresApp.bordeBloque,
-          ),
-        ),
         _tituloSeccion(
           Icons.location_on_outlined,
           'Ubicación de la emergencia',
@@ -321,9 +313,20 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _campoDropdown(
+                id: 'ubicacion:tipo_asentamiento',
+                etiqueta: 'Tipo de asentamiento',
+                opciones: const ['Colonia', 'Fraccionamiento', 'Comunidad'],
+                requerido: true,
+              ),
               _campoTexto(
                 id: 'ubicacion:colonia',
-                etiqueta: 'Colonia',
+                etiqueta: switch (_selecciones['ubicacion:tipo_asentamiento']) {
+                  'Colonia' => 'Nombre de la colonia',
+                  'Fraccionamiento' => 'Nombre del Fraccionamiento',
+                  'Comunidad' => 'Nombre de la comunidad',
+                  _ => 'Nombre del asentamiento',
+                },
                 requerido: true,
                 validator: _validarObligatorio(),
               ),
@@ -337,15 +340,43 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
                 id: 'ubicacion:numero',
                 etiqueta: 'Número (exterior/interior)',
                 teclado: TextInputType.streetAddress,
+              ),
+              _campoTexto(
+                id: 'ubicacion:referencias',
+                etiqueta: 'Referencias adicionales',
+                multilinea: true,
                 espacioInferior: 0,
               ),
             ],
           ),
         ),
-        _campoTexto(
-          id: 'ubicacion:referencias',
-          etiqueta: 'Datos adicionales',
-          multilinea: true,
+      ],
+    );
+  }
+
+  Widget _pasoReportante() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tituloSeccion(Icons.person_outline, 'Datos del reportante'),
+        _bloqueReporte(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _campoConEtiqueta(
+                '¿Quién reporta?',
+                _construirDropdownSolicitante(),
+                espacioInferior: 0,
+              ),
+              if (_mostrarErrores && _tipoSolicitante == null)
+                _errorSeleccion('Selecciona una opción.'),
+              const SizedBox(height: 10),
+              KeyedSubtree(
+                key: ValueKey('solicitante_$_tipoSolicitante'),
+                child: _construirCamposSolicitante(),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -366,57 +397,21 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
 
   Widget _construirCamposSolicitante() {
     switch (_tipoSolicitante) {
+      case null:
       case 'c4':
-        return Column(
-          children: [
-            _campoTexto(
-              id: 'solicitante:c4_nombre',
-              etiqueta: 'Nombre del reportante',
-            ),
-            _campoTexto(
-              id: 'solicitante:c4_telefono',
-              etiqueta: 'Teléfono del reportante',
-              teclado: TextInputType.phone,
-              espacioInferior: 0,
-              validator: (valor) => _validarTelefono(valor, requerido: false),
-            ),
-          ],
-        );
-      case 'elemento_BYP':
-        return Column(
-          children: [
-            _campoTexto(
-              id: 'solicitante:byp_nombre',
-              etiqueta: 'Nombre completo',
-              requerido: true,
-              validator: _validarObligatorio(),
-            ),
-            _campoTexto(
-              id: 'solicitante:byp_telefono',
-              etiqueta: 'Teléfono',
-              teclado: TextInputType.phone,
-              requerido: true,
-              espacioInferior: 0,
-              validator: (valor) => _validarTelefono(valor, requerido: true),
-            ),
-          ],
-        );
       case 'persona':
         return Column(
           children: [
             _campoTexto(
-              id: 'solicitante:civil_nombre',
+              id: 'solicitante:reportante_nombre',
               etiqueta: 'Nombre del reportante',
-              requerido: true,
-              validator: _validarObligatorio(),
             ),
             _campoTexto(
-              id: 'solicitante:civil_telefono',
+              id: 'solicitante:reportante_telefono',
               etiqueta: 'Teléfono del reportante',
               teclado: TextInputType.phone,
-              requerido: true,
               espacioInferior: 0,
-              validator: (valor) => _validarTelefono(valor, requerido: true),
+              validator: (valor) => _validarTelefono(valor, requerido: false),
             ),
           ],
         );
@@ -426,21 +421,28 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             _campoTexto(
               id: 'solicitante:gas_compania',
               etiqueta: 'Nombre de la compañía',
+              requerido: true,
+              validator: _validarObligatorio(),
             ),
             _campoTexto(
               id: 'solicitante:gas_habla',
               etiqueta: 'Nombre del operador',
+              requerido: true,
+              validator: _validarObligatorio(),
             ),
             _campoTexto(
               id: 'solicitante:gas_reporto',
               etiqueta: 'Nombre del reportante',
+              requerido: true,
+              validator: _validarObligatorio(),
             ),
             _campoTexto(
               id: 'solicitante:gas_telefono',
               etiqueta: 'Teléfono del reportante',
               teclado: TextInputType.phone,
+              requerido: true,
               espacioInferior: 0,
-              validator: (valor) => _validarTelefono(valor, requerido: false),
+              validator: (valor) => _validarTelefono(valor, requerido: true),
             ),
           ],
         );
@@ -449,80 +451,93 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     }
   }
 
-  Widget _pasoUnidadesYPrioridad() {
+  Widget _pasoUnidadesYTripulacion() {
     final unidadActiva = _unidadActiva;
     final tripulacionActiva = unidadActiva == null
         ? null
         : _tripulacionDe(unidadActiva);
+    final unidadesConError = _mostrarErrores && _unidadesSeleccionadas.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _tituloSeccion(Icons.local_shipping_outlined, 'Unidades que responden'),
-        const Text(
-          'Selecciona las unidades que responderán. Toca una tarjeta para abrir su tripulación.',
-          style: TextStyle(color: ColoresApp.atenuado, height: 1.4),
-        ),
-        const SizedBox(height: 16),
-        Padding(
+        Container(
           key: _claveUnidades,
-          padding: EdgeInsets.zero,
-          child: Container(
-            padding: _mostrarErrores && _unidadesSeleccionadas.isEmpty
-                ? const EdgeInsets.all(4)
-                : EdgeInsets.zero,
-            decoration: _mostrarErrores && _unidadesSeleccionadas.isEmpty
-                ? BoxDecoration(
-                    border: Border.all(color: ColoresApp.rojo, width: 1.5),
-                    borderRadius: BorderRadius.circular(14),
-                  )
-                : null,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final columnas = constraints.maxWidth >= 620 ? 3 : 2;
-                final anchoTarjeta =
-                    (constraints.maxWidth - (columnas - 1) * 10) / columnas;
-
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: _unidadesDisponibles.map((unidad) {
-                    final seleccionada = _unidadesSeleccionadas.contains(
-                      unidad,
-                    );
-                    final tripulacion = _tripulacionesPorUnidad[unidad];
-                    final estado = !seleccionada
-                        ? 'No seleccionada'
-                        : tripulacion?.completa == true
-                        ? 'Personal registrado'
-                        : 'Pendiente';
-
-                    return SizedBox(
-                      width: anchoTarjeta,
-                      child: _TarjetaUnidadTripulacion(
-                        unidad: unidad,
-                        estado: estado,
-                        seleccionada: seleccionada,
-                        activa: unidadActiva == unidad,
-                        alAbrir: () {
-                          if (!seleccionada) {
-                            _cambiarSeleccionUnidad(unidad);
-                          } else {
-                            // ignore: invalid_use_of_protected_member
-                            setState(() => _unidadActiva = unidad);
-                          }
-                        },
-                        alAlternar: () => _cambiarSeleccionUnidad(unidad),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: unidadesConError ? ColoresApp.rojo : ColoresApp.linea,
+              width: 1.5,
             ),
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _tituloSeccion(
+                Icons.local_shipping_outlined,
+                'Unidades que responden',
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _abrirConfiguracionGuardia,
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: const Text('Configurar personal de guardia'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columnas = constraints.maxWidth >= 620 ? 3 : 2;
+                  final anchoTarjeta =
+                      (constraints.maxWidth - (columnas - 1) * 10) / columnas;
+
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: _unidadesDisponibles.map((unidad) {
+                      final seleccionada = _unidadesSeleccionadas.contains(
+                        unidad,
+                      );
+                      final tripulacion = _tripulacionesPorUnidad[unidad];
+                      final estado = !seleccionada
+                          ? 'No seleccionada'
+                          : tripulacion != null && _tripulacionValida(unidad)
+                          ? 'Personal registrado'
+                          : 'Pendiente';
+
+                      return SizedBox(
+                        width: anchoTarjeta,
+                        child: _TarjetaUnidadTripulacion(
+                          unidad: unidad,
+                          estado: estado,
+                          seleccionada: seleccionada,
+                          activa: unidadActiva == unidad,
+                          alAbrir: () {
+                            if (!seleccionada) {
+                              _cambiarSeleccionUnidad(unidad);
+                            } else {
+                              // ignore: invalid_use_of_protected_member
+                              setState(() => _unidadActiva = unidad);
+                            }
+                          },
+                          alAlternar: () => _cambiarSeleccionUnidad(unidad),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+              if (unidadesConError) ...[
+                const SizedBox(height: 8),
+                _errorSeleccion('Selecciona una opción.'),
+              ],
+            ],
+          ),
         ),
-        if (_mostrarErrores && _unidadesSeleccionadas.isEmpty)
-          _errorSeleccion('Selecciona una opción.'),
         if (unidadActiva != null && tripulacionActiva != null) ...[
           const SizedBox(height: 20),
           KeyedSubtree(
@@ -537,43 +552,7 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             colorTexto: ColoresApp.azulMarino,
           ),
         ],
-        const SizedBox(height: 24),
-        _tituloSeccion(Icons.flag_outlined, 'Prioridad'),
-        _SelectorPrioridad(
-          prioridadActual: _prioridadSeleccionada,
-          alSeleccionar: (prioridad) {
-            // ignore: invalid_use_of_protected_member
-            setState(() => _prioridadSeleccionada = prioridad);
-          },
-        ),
       ],
-    );
-  }
-
-  Widget _campoNombreTripulante({
-    required String id,
-    required String etiqueta,
-    required String valor,
-    required ValueChanged<String> alCambiar,
-  }) {
-    final clave = ValueKey(id);
-    final foco = _foco(id);
-    final ancla = _anclaCampo(clave);
-    _focosPorClaveCampo[clave] = foco;
-    return _campoConEtiqueta(
-      etiqueta,
-      TextFormField(
-        key: clave,
-        initialValue: valor.isEmpty ? null : valor,
-        focusNode: foco,
-        onChanged: alCambiar,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.next,
-        validator: _validarObligatorio(),
-        decoration: _decoracionCampo(),
-      ),
-      requerido: true,
-      claveAncla: ancla,
     );
   }
 
@@ -588,17 +567,24 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
         ? const <CampoAlerta>[]
         : ConfiguracionCamposAlerta.porCategoria[categoria]?[subtipo] ??
               const <CampoAlerta>[];
-    final detalles = configuracion
-        .map(
-          (campo) => MapEntry(
+    final configuracionPersonas = ConfiguracionSeccionPersonas.para(
+      categoria,
+      subtipo,
+    );
+    final detalles = <MapEntry<String, String>>[
+      for (final campo in configuracion)
+        if (!(configuracionPersonas?.camposReemplazados.contains(campo.id) ??
+            false))
+          MapEntry(
             campo.etiqueta,
             _valorCampo(
               campo,
               _idCampoEmergencia(categoria!, subtipo!, campo.id),
             ),
           ),
-        )
-        .toList();
+      if (categoria != null && subtipo != null)
+        ..._resumenPersonasEmergencia(categoria, subtipo),
+    ];
     if (categoria == 'INCENDIO' && subtipo == 'Industrial') {
       String id(String campo) =>
           _idCampoEmergencia('INCENDIO', 'Industrial', campo);
@@ -611,34 +597,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
           ),
         );
       }
-      for (final bloque in [
-        (
-          'personas_atrapadas',
-          'Personas atrapadas',
-          'Cantidad de personas atrapadas',
-        ),
-        (
-          'personas_lesionadas',
-          'Personas lesionadas',
-          'Cantidad de personas lesionadas',
-        ),
-      ]) {
-        final respuesta = _selecciones[id(bloque.$1)] ?? 'Sin seleccionar';
-        detalles.add(MapEntry(bloque.$2, respuesta));
-        if (respuesta == 'Sí') {
-          final desconocida =
-              _selecciones['${id(bloque.$1)}:cantidad_desconocida'] == 'Sí';
-          final cantidad = _valor('${id(bloque.$1)}:cantidad');
-          detalles.add(
-            MapEntry(
-              bloque.$3,
-              desconocida
-                  ? 'Cantidad desconocida'
-                  : cantidad.ifEmpty('Pendiente de completar'),
-            ),
-          );
-        }
-      }
       detalles.add(
         MapEntry(
           'Observaciones adicionales',
@@ -648,7 +606,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
     }
 
     final reporte = <MapEntry<String, String>>[
-      MapEntry('Folio C4', _valor('general:folio').ifEmpty('Sin folio')),
       MapEntry(
         'Quién reporta',
         _tipoSolicitante == null
@@ -658,11 +615,11 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
       ..._camposResumenSolicitante(),
     ];
     final ubicacion = [
-      MapEntry('Colonia', _valor('ubicacion:colonia').ifEmpty('Sin capturar')),
+      MapEntry('Asentamiento', _textoAsentamiento().ifEmpty('Sin capturar')),
       MapEntry('Calle', _valor('ubicacion:calle').ifEmpty('Sin capturar')),
       MapEntry('Número', _valor('ubicacion:numero').ifEmpty('No especificado')),
       MapEntry(
-        'Referencias',
+        'Referencias adicionales',
         _valor('ubicacion:referencias').ifEmpty('No especificado'),
       ),
     ];
@@ -675,21 +632,39 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
             datos: [
               MapEntry(
                 'Maquinista',
-                tripulacion.maquinista.trim().ifEmpty('Sin capturar'),
+                _directorioGuardia
+                        .porId(tripulacion.maquinistaUsuarioId ?? '')
+                        ?.usuario
+                        .nombre ??
+                    'Sin capturar',
               ),
               MapEntry(
                 'Jefe de servicio',
-                tripulacion.jefeServicio.trim().ifEmpty('Sin capturar'),
+                _directorioGuardia
+                        .porId(tripulacion.jefeServicioUsuarioId ?? '')
+                        ?.usuario
+                        .nombre ??
+                    'Sin capturar',
               ),
               if (tripulacion.personalApoyo.isEmpty)
                 const MapEntry('Personal de apoyo', 'Ninguno agregado')
               else
                 for (var i = 0; i < tripulacion.personalApoyo.length; i++)
                   MapEntry(
-                    tripulacion.personalApoyo[i].rangoFuncion ?? 'Sin rango',
-                    tripulacion.personalApoyo[i].nombreCompleto.trim().ifEmpty(
-                      'Sin capturar',
-                    ),
+                    tripulacion.personalApoyo[i].funcion?.etiqueta ??
+                        'Sin función',
+                    tripulacion.personalApoyo[i].usaCuenta
+                        ? _directorioGuardia
+                                  .porId(
+                                    tripulacion.personalApoyo[i].usuarioId ??
+                                        '',
+                                  )
+                                  ?.usuario
+                                  .nombre ??
+                              'Sin capturar'
+                        : tripulacion.personalApoyo[i].nombreManual
+                              .trim()
+                              .ifEmpty('Sin capturar'),
                   ),
             ],
           );
@@ -719,7 +694,6 @@ extension _PantallaNuevaAlertaPasos on _PantallaNuevaAlertaState {
                         .where(_unidadesSeleccionadas.contains)
                         .join(', '),
             ),
-            MapEntry('Prioridad', _prioridadSeleccionada.etiqueta),
           ],
         ),
         const SizedBox(height: 12),

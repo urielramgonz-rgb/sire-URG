@@ -34,7 +34,7 @@ class PantallaBitacora extends StatelessWidget {
             child: Column(
               children: [
                 BarraSuperiorSire(
-                  titulo: 'Bitácora · ${actual.folioVisible}',
+                  titulo: 'Bitácora · ${actual.referenciaVisible}',
                   mostrarAtras: true,
                   widgetFinal: BotonBarraSuperior(
                     etiqueta: 'Reporte',
@@ -169,26 +169,17 @@ class _TarjetaResumen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${reporte.folioVisible} · ${reporte.unidadesTexto} · ${reporte.ubicacion}',
+            '${reporte.referenciaVisible} · ${reporte.unidadesTexto} · ${reporte.ubicacion}',
             style: const TextStyle(fontSize: 14, color: ColoresApp.atenuado),
           ),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ChipEstadoAmbar(
-                texto: reporte.estado.etiqueta.toUpperCase(),
-                colorFondo: ColoresApp.ambarClaro,
-                rellenoVertical: 5,
-              ),
-              Text(
-                'Prioridad ${reporte.prioridad}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: ColoresApp.atenuado,
-                ),
-              ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ChipEstadoAmbar(
+              texto: reporte.estado.etiqueta.toUpperCase(),
+              colorFondo: ColoresApp.ambarClaro,
+              rellenoVertical: 5,
+            ),
           ),
           const SizedBox(height: 8),
           Text(

@@ -1,24 +1,34 @@
+import 'funcion_operativa.dart';
+
 /// Datos de la tripulación asignada a una unidad dentro del formulario local.
 class TripulacionUnidad {
-  String maquinista = '';
-  String jefeServicio = '';
+  String? maquinistaUsuarioId;
+  String? jefeServicioUsuarioId;
   final List<IntegranteApoyo> personalApoyo = [];
 
   bool get tieneDatos =>
-      maquinista.trim().isNotEmpty ||
-      jefeServicio.trim().isNotEmpty ||
+      maquinistaUsuarioId != null ||
+      jefeServicioUsuarioId != null ||
       personalApoyo.isNotEmpty;
-
-  bool get completa =>
-      maquinista.trim().isNotEmpty &&
-      jefeServicio.trim().isNotEmpty &&
-      personalApoyo.every((integrante) => integrante.completo);
 }
 
 /// Registro independiente para cada integrante de apoyo.
 class IntegranteApoyo {
-  String nombreCompleto = '';
-  String? rangoFuncion;
+  IntegranteApoyo({this.usaCuenta = false});
 
-  bool get completo => nombreCompleto.trim().isNotEmpty && rangoFuncion != null;
+  IntegranteApoyo.cuenta()
+    : usaCuenta = true,
+      funcion = FuncionOperativa.bombero;
+
+  final bool usaCuenta;
+  String? usuarioId;
+  String nombreManual = '';
+  FuncionOperativa? funcion;
+
+  bool get completo => usaCuenta
+      ? usuarioId != null && funcion == FuncionOperativa.bombero
+      : nombreManual.trim().isNotEmpty &&
+            funcion != null &&
+            funcion != FuncionOperativa.bombero &&
+            funcion != FuncionOperativa.maquinista;
 }

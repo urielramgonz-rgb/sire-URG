@@ -8,13 +8,17 @@ import '../componentes/widgets_comunes.dart';
 import '../componentes/widgets_formulario.dart';
 import '../componentes/seccion_informacion_personas.dart';
 import '../datos/autenticacion.dart';
+import '../datos/acceso_supabase.dart';
+import '../datos/repositorio_guardia_temporal.dart';
 import '../datos/repositorio_reportes.dart';
 import '../modelos/configuracion_campos_alerta.dart';
-import '../modelos/enums.dart';
+import '../modelos/funcion_operativa.dart';
 import '../modelos/reporte_servicio.dart';
 import '../modelos/tripulacion_unidad.dart';
+import '../modelos/usuario.dart';
 import '../tema/colores_app.dart';
 import 'pantalla_bitacora.dart';
+import 'pantalla_guardia.dart';
 
 part '../componentes/nueva_alerta/nueva_alerta_widgets.dart';
 part '../componentes/nueva_alerta/nueva_alerta_pasos.dart';
@@ -24,7 +28,16 @@ part '../datos/nueva_alerta_datos.dart';
 /// La confirmación conserva el flujo existente hacia la bitácora; no realiza
 /// una transmisión a las unidades.
 class PantallaNuevaAlerta extends StatefulWidget {
-  const PantallaNuevaAlerta({super.key});
+  const PantallaNuevaAlerta({
+    super.key,
+    this.directorio,
+    this.operador,
+    this.registrar,
+  });
+
+  final RepositorioGuardiaTemporal? directorio;
+  final Usuario? operador;
+  final Future<String> Function(ReporteServicio)? registrar;
 
   @override
   State<PantallaNuevaAlerta> createState() => _PantallaNuevaAlertaState();
@@ -34,12 +47,16 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   static const _titulosPasos = [
     'Tipo de emergencia',
     'Detalles de la emergencia',
-    'Reporte y ubicación',
-    'Unidades y prioridad',
+    'Ubicación',
+    'Datos del reportante',
+    'Unidades y tripulación',
     'Resumen y confirmación',
   ];
 
   final _formKey = GlobalKey<FormState>();
+  RepositorioGuardiaTemporal get _directorioGuardia =>
+      widget.directorio ?? RepositorioGuardiaTemporal.instancia;
+  bool _registrando = false;
   final _scrollController = ScrollController();
   final Map<String, TextEditingController> _controladores = {};
   final Map<String, FocusNode> _focosCampos = {};
@@ -62,7 +79,6 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   final Map<String, TripulacionUnidad> _tripulacionesPorUnidad = {};
   String? _unidadActiva;
 
-  PrioridadServicio _prioridadSeleccionada = PrioridadServicio.alta;
   String? _tipoSolicitante;
   String? _categoriaSeleccionada;
   String? _subcategoriaSeleccionada;
@@ -81,6 +97,11 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
 
   String _valor(String id) => _controladores[id]?.text.trim() ?? '';
 
+  String _textoAsentamiento() => [
+    _selecciones['ubicacion:tipo_asentamiento']?.trim() ?? '',
+    _valor('ubicacion:colonia'),
+  ].where((parte) => parte.isNotEmpty).join(' ');
+
   @override
   void dispose() {
     for (final controlador in _controladores.values) {
@@ -95,42 +116,51 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const BarraSuperiorSire(titulo: 'Nueva alerta', mostrarAtras: true),
-            _IndicadorProgreso(pasoActual: _pasoActual, titulos: _titulosPasos),
-            Expanded(
-              child: Scrollbar(
-                controller: _scrollController,
-                thumbVisibility: true,
-                child: SingleChildScrollView(
+    return PopScope(
+      canPop: !_registrando,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Column(
+            children: [
+              BarraSuperiorSire(
+                titulo: 'Nueva alerta',
+                mostrarAtras: !_registrando,
+              ),
+              _IndicadorProgreso(
+                pasoActual: _pasoActual,
+                titulos: _titulosPasos,
+              ),
+              Expanded(
+                child: Scrollbar(
                   controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Form(
-                        key: _formKey,
-                        autovalidateMode: _mostrarErrores
-                            ? AutovalidateMode.onUserInteraction
-                            : AutovalidateMode.disabled,
-                        child: _contenidoPaso(),
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Form(
+                          key: _formKey,
+                          autovalidateMode: _mostrarErrores
+                              ? AutovalidateMode.onUserInteraction
+                              : AutovalidateMode.disabled,
+                          child: _contenidoPaso(),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            _NavegacionPasos(
-              puedeRetroceder: _pasoActual > 0,
-              esUltimoPaso: _pasoActual == _titulosPasos.length - 1,
-              alRetroceder: _anterior,
-              alContinuar: _avanzar,
-            ),
-          ],
+              _NavegacionPasos(
+                puedeRetroceder: _pasoActual > 0 && !_registrando,
+                esUltimoPaso: _pasoActual == _titulosPasos.length - 1,
+                alRetroceder: _anterior,
+                alContinuar: _avanzar,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -138,6 +168,78 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
 
   TripulacionUnidad _tripulacionDe(String unidad) {
     return _tripulacionesPorUnidad.putIfAbsent(unidad, TripulacionUnidad.new);
+  }
+
+  Future<void> _abrirConfiguracionGuardia() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaGuardia(
+          directorio: widget.directorio,
+          operador: widget.operador,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  bool _asignadoEnOtraUnidad(String usuarioId, String unidadActual) {
+    for (final unidad in _unidadesSeleccionadas) {
+      if (unidad == unidadActual) continue;
+      final tripulacion = _tripulacionesPorUnidad[unidad];
+      if (tripulacion == null) continue;
+      if (tripulacion.maquinistaUsuarioId == usuarioId ||
+          tripulacion.jefeServicioUsuarioId == usuarioId ||
+          tripulacion.personalApoyo.any(
+            (integrante) => integrante.usuarioId == usuarioId,
+          )) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _tripulacionValida(String unidad) {
+    final tripulacion = _tripulacionDe(unidad);
+    final maquinistaId = tripulacion.maquinistaUsuarioId;
+    final jefeId = tripulacion.jefeServicioUsuarioId;
+    if (maquinistaId == null || jefeId == null) return false;
+
+    final maquinista = _directorioGuardia.porId(maquinistaId);
+    final jefe = _directorioGuardia.porId(jefeId);
+    if (maquinista == null ||
+        !maquinista.enGuardia ||
+        !maquinista.funciones.contains(FuncionOperativa.maquinista) ||
+        jefe == null ||
+        !jefe.enGuardia ||
+        (jefeId != maquinistaId &&
+            !jefe.funciones.contains(FuncionOperativa.bombero)) ||
+        _asignadoEnOtraUnidad(maquinistaId, unidad) ||
+        _asignadoEnOtraUnidad(jefeId, unidad)) {
+      return false;
+    }
+
+    final apoyosAsignados = <String>{};
+    for (final integrante in tripulacion.personalApoyo) {
+      if (!integrante.completo) return false;
+      if (!integrante.usaCuenta) continue;
+
+      final usuarioId = integrante.usuarioId;
+      final perfil = usuarioId == null
+          ? null
+          : _directorioGuardia.porId(usuarioId);
+      if (usuarioId == null ||
+          integrante.funcion != FuncionOperativa.bombero ||
+          perfil == null ||
+          !perfil.enGuardia ||
+          !perfil.funciones.contains(FuncionOperativa.bombero) ||
+          usuarioId == maquinistaId ||
+          usuarioId == jefeId ||
+          !apoyosAsignados.add(usuarioId) ||
+          _asignadoEnOtraUnidad(usuarioId, unidad)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> _cambiarSeleccionUnidad(String unidad) async {
@@ -186,72 +288,136 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   }
 
   Widget _formularioTripulacion(String unidad, TripulacionUnidad tripulacion) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _tituloSeccion(Icons.groups_outlined, 'Tripulación de $unidad'),
-        _campoNombreTripulante(
-          id: 'maquinista:$unidad',
-          etiqueta: 'Maquinista',
-          valor: tripulacion.maquinista,
-          alCambiar: (valor) => setState(() {
-            tripulacion.maquinista = valor;
-          }),
-        ),
-        _campoNombreTripulante(
-          id: 'jefe_servicio:$unidad',
-          etiqueta: 'Jefe de servicio (nombre completo)',
-          valor: tripulacion.jefeServicio,
-          alCambiar: (valor) => setState(() {
-            tripulacion.jefeServicio = valor;
-          }),
-        ),
-        const SizedBox(height: 4),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text(
-            'Personal de apoyo',
-            style: TextStyle(
-              color: ColoresApp.azulMarino,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+    final maquinistas = _directorioGuardia
+        .conFuncionEnGuardia(FuncionOperativa.maquinista)
+        .where((perfil) => !_asignadoEnOtraUnidad(perfil.id, unidad))
+        .toList();
+    final jefesServicio = _directorioGuardia
+        .conFuncionEnGuardia(FuncionOperativa.bombero)
+        .where((perfil) => !_asignadoEnOtraUnidad(perfil.id, unidad))
+        .toList();
+    final maquinistaAsignado = tripulacion.maquinistaUsuarioId;
+    for (final perfil in maquinistas) {
+      if (perfil.id == maquinistaAsignado &&
+          !jefesServicio.any((jefe) => jefe.id == perfil.id)) {
+        jefesServicio.add(perfil);
+      }
+    }
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ColoresApp.linea, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tituloSeccion(Icons.groups_outlined, 'Tripulación de $unidad'),
+          _campoSeleccionPersonal(
+            id: 'maquinista:$unidad',
+            etiqueta: 'Maquinista',
+            valor: tripulacion.maquinistaUsuarioId,
+            opciones: maquinistas,
+            textoSinOpciones: 'Sin maquinistas en guardia',
+            alCambiar: (usuarioId) => setState(() {
+              if (tripulacion.jefeServicioUsuarioId ==
+                      tripulacion.maquinistaUsuarioId &&
+                  usuarioId != tripulacion.maquinistaUsuarioId) {
+                tripulacion.jefeServicioUsuarioId = null;
+              }
+              tripulacion.maquinistaUsuarioId = usuarioId;
+            }),
+          ),
+          _campoSeleccionPersonal(
+            id: 'jefe_servicio:$unidad',
+            etiqueta: 'Jefe de servicio',
+            valor: tripulacion.jefeServicioUsuarioId,
+            opciones: jefesServicio,
+            textoSinOpciones: 'Sin bomberos en guardia',
+            alCambiar: (usuarioId) => setState(() {
+              tripulacion.jefeServicioUsuarioId = usuarioId;
+            }),
+          ),
+          for (
+            var indice = 0;
+            indice < tripulacion.personalApoyo.length;
+            indice++
+          )
+            _campoIntegranteApoyo(
+              unidad,
+              indice,
+              tripulacion.personalApoyo[indice],
+              tripulacion,
             ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _agregarPersonalApoyo(tripulacion, usaCuenta: true),
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('Agregar Bombero con cuenta'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _agregarPersonalApoyo(tripulacion, usaCuenta: false),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Agregar otro personal'),
+              ),
+            ],
           ),
-        ),
-        if (tripulacion.personalApoyo.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 14),
-            child: Text(
-              'Aún no se agregan integrantes de apoyo.',
-              style: TextStyle(color: ColoresApp.atenuado, fontSize: 13),
-            ),
-          ),
-        for (
-          var indice = 0;
-          indice < tripulacion.personalApoyo.length;
-          indice++
-        )
-          _campoIntegranteApoyo(
-            unidad,
-            indice,
-            tripulacion.personalApoyo[indice],
-            tripulacion,
-          ),
-        const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => _agregarPersonalApoyo(tripulacion),
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar personal'),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  void _agregarPersonalApoyo(TripulacionUnidad tripulacion) {
-    final integrante = IntegranteApoyo();
+  Widget _campoSeleccionPersonal({
+    required String id,
+    required String etiqueta,
+    required String? valor,
+    required List<PerfilPersonalTemporal> opciones,
+    String textoSinOpciones = 'Sin personal de guardia disponible',
+    required ValueChanged<String?> alCambiar,
+  }) {
+    final valorValido = opciones.any((perfil) => perfil.id == valor)
+        ? valor
+        : null;
+    final clave = ValueKey('$id:${valorValido ?? 'sin-seleccion'}');
+    return _campoConEtiqueta(
+      etiqueta,
+      DropdownButtonFormField<String>(
+        key: clave,
+        initialValue: valorValido,
+        isExpanded: true,
+        decoration: _decoracionCampo(),
+        hint: Text(
+          opciones.isEmpty ? textoSinOpciones : 'Selecciona una persona',
+        ),
+        validator: (seleccion) =>
+            seleccion == null ? 'Selecciona una persona.' : null,
+        items: opciones
+            .map(
+              (perfil) => DropdownMenuItem<String>(
+                value: perfil.id,
+                child: Text(perfil.usuario.nombre),
+              ),
+            )
+            .toList(),
+        onChanged: opciones.isEmpty ? null : alCambiar,
+      ),
+      requerido: true,
+      claveAncla: _anclaCampo(clave),
+    );
+  }
+
+  void _agregarPersonalApoyo(
+    TripulacionUnidad tripulacion, {
+    required bool usaCuenta,
+  }) {
+    final integrante = usaCuenta ? IntegranteApoyo.cuenta() : IntegranteApoyo();
     final clave = GlobalKey();
     _clavesIntegrantesApoyo[integrante] = clave;
     setState(() => tripulacion.personalApoyo.add(integrante));
@@ -277,7 +443,9 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     TripulacionUnidad tripulacion,
   ) {
     final clave = identityHashCode(integrante);
-    final claveRango = ValueKey('apoyo_rango:$unidad:$clave');
+    final widgetDatos = integrante.usaCuenta
+        ? _camposApoyoBombero(unidad, integrante, tripulacion, clave)
+        : _camposApoyoManual(unidad, integrante, clave);
     return Container(
       key: _clavesIntegrantesApoyo.putIfAbsent(integrante, GlobalKey.new),
       margin: const EdgeInsets.only(bottom: 12),
@@ -312,77 +480,131 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
               ),
             ],
           ),
-          _campoNombreTripulante(
-            id: 'apoyo_nombre:$unidad:$clave',
-            etiqueta: 'Nombre completo',
-            valor: integrante.nombreCompleto,
-            alCambiar: (valor) => setState(() {
-              integrante.nombreCompleto = valor;
-            }),
-          ),
-          _campoConEtiqueta(
-            'Rango o función',
-            DropdownButtonFormField<String>(
-              key: claveRango,
-              initialValue: integrante.rangoFuncion,
-              isExpanded: true,
-              decoration: _decoracionCampo(),
-              hint: const Text('Selecciona una opción'),
-              validator: (valor) =>
-                  valor == null ? 'Selecciona una opción.' : null,
-              items: _rangosApoyo
-                  .map(
-                    (rango) => DropdownMenuItem<String>(
-                      value: rango,
-                      child: Text(rango),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (valor) {
-                if (valor == null) return;
-                setState(() => integrante.rangoFuncion = valor);
-              },
-            ),
-            requerido: true,
-            claveAncla: _anclaCampo(claveRango),
-          ),
+          ...widgetDatos,
         ],
       ),
     );
   }
 
+  List<PerfilPersonalTemporal> _opcionesBomberosApoyo(
+    String unidad,
+    TripulacionUnidad tripulacion,
+    IntegranteApoyo integrante,
+  ) => _directorioGuardia.conFuncionEnGuardia(FuncionOperativa.bombero).where((
+    perfil,
+  ) {
+    final enPuestoFijo =
+        perfil.id == tripulacion.maquinistaUsuarioId ||
+        perfil.id == tripulacion.jefeServicioUsuarioId;
+    final repetido = tripulacion.personalApoyo.any(
+      (otro) => otro != integrante && otro.usuarioId == perfil.id,
+    );
+    return !enPuestoFijo &&
+        !repetido &&
+        !_asignadoEnOtraUnidad(perfil.id, unidad);
+  }).toList();
+
+  List<Widget> _camposApoyoBombero(
+    String unidad,
+    IntegranteApoyo integrante,
+    TripulacionUnidad tripulacion,
+    int clave,
+  ) => [
+    _campoSeleccionPersonal(
+      id: 'apoyo_persona:$unidad:$clave',
+      etiqueta: 'Bombero',
+      valor: integrante.usuarioId,
+      opciones: _opcionesBomberosApoyo(unidad, tripulacion, integrante),
+      textoSinOpciones: 'Sin Bomberos disponibles en guardia',
+      alCambiar: (usuarioId) => setState(() {
+        integrante.usuarioId = usuarioId;
+        integrante.funcion = FuncionOperativa.bombero;
+      }),
+    ),
+    const Padding(
+      padding: EdgeInsets.only(bottom: 8),
+      child: Text(
+        'Función en esta unidad: Bombero',
+        style: TextStyle(color: ColoresApp.atenuado, fontSize: 13),
+      ),
+    ),
+  ];
+
+  List<Widget> _camposApoyoManual(
+    String unidad,
+    IntegranteApoyo integrante,
+    int clave,
+  ) {
+    const funcionesManuales = [
+      FuncionOperativa.aspirante,
+      FuncionOperativa.cadete,
+      FuncionOperativa.radioperador,
+      FuncionOperativa.combatienteForestal,
+    ];
+    final funcionValida = funcionesManuales.contains(integrante.funcion)
+        ? integrante.funcion
+        : null;
+    final claveNombre = ValueKey('apoyo_nombre:$unidad:$clave');
+    final claveFuncion = ValueKey(
+      'apoyo_funcion:$unidad:$clave:$funcionValida',
+    );
+    return [
+      _campoConEtiqueta(
+        'Nombre del integrante',
+        TextFormField(
+          key: claveNombre,
+          initialValue: integrante.nombreManual,
+          decoration: _decoracionCampo(),
+          textCapitalization: TextCapitalization.words,
+          validator: _validarObligatorio(),
+          onChanged: (nombre) => integrante.nombreManual = nombre,
+        ),
+        requerido: true,
+        claveAncla: _anclaCampo(claveNombre),
+      ),
+      _campoConEtiqueta(
+        'Función en esta unidad',
+        DropdownButtonFormField<FuncionOperativa>(
+          key: claveFuncion,
+          initialValue: funcionValida,
+          isExpanded: true,
+          decoration: _decoracionCampo(),
+          hint: const Text('Selecciona una función'),
+          validator: (valor) =>
+              valor == null ? 'Selecciona una función.' : null,
+          items: funcionesManuales
+              .map(
+                (funcion) => DropdownMenuItem<FuncionOperativa>(
+                  value: funcion,
+                  child: Text(funcion.etiqueta),
+                ),
+              )
+              .toList(),
+          onChanged: (funcion) => setState(() {
+            integrante.funcion = funcion;
+          }),
+        ),
+        requerido: true,
+        claveAncla: _anclaCampo(claveFuncion),
+      ),
+    ];
+  }
+
   List<MapEntry<String, String>> _camposResumenSolicitante() {
-    late final List<MapEntry<String, String>> campos;
-    switch (_tipoSolicitante) {
-      case 'c4':
-        campos = const [
-          MapEntry('Nombre del reportante', 'solicitante:c4_nombre'),
-          MapEntry('Teléfono del reportante', 'solicitante:c4_telefono'),
-        ];
-        break;
-      case 'elemento_BYP':
-        campos = const [
-          MapEntry('Nombre completo', 'solicitante:byp_nombre'),
-          MapEntry('Teléfono', 'solicitante:byp_telefono'),
-        ];
-        break;
-      case 'persona':
-        campos = const [
-          MapEntry('Nombre del reportante', 'solicitante:civil_nombre'),
-          MapEntry('Teléfono del reportante', 'solicitante:civil_telefono'),
-        ];
-        break;
-      case 'compañia_Gas':
-        campos = const [
-          MapEntry('Nombre de la compañía', 'solicitante:gas_compania'),
-          MapEntry('Nombre del que habla', 'solicitante:gas_habla'),
-          MapEntry('Nombre del que reportó', 'solicitante:gas_reporto'),
-          MapEntry('Teléfono del reportante', 'solicitante:gas_telefono'),
-        ];
-        break;
-      default:
-        campos = const [];
-    }
+    final campos = _tipoSolicitante == 'compañia_Gas'
+        ? const [
+            MapEntry('Nombre de la compañía', 'solicitante:gas_compania'),
+            MapEntry('Nombre del operador', 'solicitante:gas_habla'),
+            MapEntry('Nombre del reportante', 'solicitante:gas_reporto'),
+            MapEntry('Teléfono del reportante', 'solicitante:gas_telefono'),
+          ]
+        : const [
+            MapEntry('Nombre del reportante', 'solicitante:reportante_nombre'),
+            MapEntry(
+              'Teléfono del reportante',
+              'solicitante:reportante_telefono',
+            ),
+          ];
 
     return campos
         .map(
@@ -428,6 +650,76 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
 
   String _idCampoEmergencia(String categoria, String subtipo, String id) {
     return 'detalle:$categoria:$subtipo:$id';
+  }
+
+  Map<String, String> _camposPersonasEmergencia(
+    String categoria,
+    String subtipo,
+  ) {
+    final configuracion = ConfiguracionSeccionPersonas.para(categoria, subtipo);
+    if (configuracion == null) return const {};
+
+    final campos = <String, String>{};
+    for (final bloque in [
+      if (configuracion.mostrarAtrapadas) 'personas_atrapadas',
+      if (configuracion.mostrarLesionadas) 'personas_lesionadas',
+    ]) {
+      final id = _idCampoEmergencia(categoria, subtipo, bloque);
+      final respuesta = _selecciones[id] ?? 'Desconocido';
+      campos[bloque] = respuesta;
+      if (respuesta != 'Sí') continue;
+
+      final cantidadDesconocida =
+          _selecciones['$id:cantidad_desconocida'] == 'Sí';
+      campos['cantidad_$bloque'] = cantidadDesconocida
+          ? 'Cantidad desconocida'
+          : _valor('$id:cantidad').ifEmpty('Pendiente de completar');
+      campos['cantidad_${bloque}_desconocida'] = cantidadDesconocida
+          ? 'Sí'
+          : 'No';
+    }
+    return campos;
+  }
+
+  List<MapEntry<String, String>> _resumenPersonasEmergencia(
+    String categoria,
+    String subtipo,
+  ) {
+    final configuracion = ConfiguracionSeccionPersonas.para(categoria, subtipo);
+    if (configuracion == null) return const [];
+
+    final detalles = <MapEntry<String, String>>[];
+    for (final bloque in [
+      if (configuracion.mostrarAtrapadas)
+        (
+          'personas_atrapadas',
+          'Personas atrapadas',
+          'Cantidad de personas atrapadas',
+        ),
+      if (configuracion.mostrarLesionadas)
+        (
+          'personas_lesionadas',
+          'Personas lesionadas',
+          'Cantidad de personas lesionadas',
+        ),
+    ]) {
+      final id = _idCampoEmergencia(categoria, subtipo, bloque.$1);
+      final respuesta = _selecciones[id] ?? 'Sin seleccionar';
+      detalles.add(MapEntry(bloque.$2, respuesta));
+      if (respuesta != 'Sí') continue;
+
+      final desconocida = _selecciones['$id:cantidad_desconocida'] == 'Sí';
+      final cantidad = _valor('$id:cantidad');
+      detalles.add(
+        MapEntry(
+          bloque.$3,
+          desconocida
+              ? 'Cantidad desconocida'
+              : cantidad.ifEmpty('Pendiente de completar'),
+        ),
+      );
+    }
+    return detalles;
   }
 
   Widget _construirCampoAlerta(
@@ -853,13 +1145,20 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     final subcategoria = _subcategoriaSeleccionada!;
     final configuracion =
         ConfiguracionCamposAlerta.porCategoria[categoria]![subcategoria]!;
+    final configuracionPersonas = ConfiguracionSeccionPersonas.para(
+      categoria,
+      subcategoria,
+    );
     final camposFormulario = <String, String>{
       for (final campo in configuracion)
-        campo.id: _valorCampo(
-          campo,
-          _idCampoEmergencia(categoria, subcategoria, campo.id),
-        ),
+        if (!(configuracionPersonas?.camposReemplazados.contains(campo.id) ??
+            false))
+          campo.id: _valorCampo(
+            campo,
+            _idCampoEmergencia(categoria, subcategoria, campo.id),
+          ),
     };
+    camposFormulario.addAll(_camposPersonasEmergencia(categoria, subcategoria));
     if (categoria == 'INCENDIO' && subcategoria == 'Industrial') {
       String id(String campo) =>
           _idCampoEmergencia('INCENDIO', 'Industrial', campo);
@@ -869,34 +1168,24 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           id('instalacion_especificacion'),
         );
       }
-      for (final bloque in ['personas_atrapadas', 'personas_lesionadas']) {
-        final respuesta = _selecciones[id(bloque)] ?? 'Desconocido';
-        camposFormulario[bloque] = respuesta;
-        if (respuesta == 'Sí') {
-          final cantidadDesconocida =
-              _selecciones['${id(bloque)}:cantidad_desconocida'] == 'Sí';
-          camposFormulario['cantidad_$bloque'] = cantidadDesconocida
-              ? 'Cantidad desconocida'
-              : _valor('${id(bloque)}:cantidad')
-                    .ifEmpty('Pendiente de completar');
-          camposFormulario['cantidad_${bloque}_desconocida'] =
-              cantidadDesconocida ? 'Sí' : 'No';
-        }
-      }
       camposFormulario['observaciones_adicionales'] = _valor(
         id('observaciones_adicionales'),
       );
     }
     final detallesUbicacion = <String, String>{
-      'Colonia': _valor('ubicacion:colonia').ifEmpty('No especificado'),
+      'Tipo de asentamiento':
+          _selecciones['ubicacion:tipo_asentamiento'] ?? 'No especificado',
+      'Nombre del asentamiento': _valor('ubicacion:colonia')
+          .ifEmpty('No especificado'),
       'Calle': _valor('ubicacion:calle').ifEmpty('No especificado'),
       'Número': _valor('ubicacion:numero').ifEmpty('No especificado'),
-      'Referencias': _valor('ubicacion:referencias').ifEmpty('No especificado'),
+      'Referencias adicionales': _valor('ubicacion:referencias')
+          .ifEmpty('No especificado'),
     };
     final partesUbicacion = [
       detallesUbicacion['Calle']!,
       detallesUbicacion['Número']!,
-      detallesUbicacion['Colonia']!,
+      _textoAsentamiento().ifEmpty('No especificado'),
     ].where((parte) => parte != 'No especificado').toList();
     final datosSolicitante = {
       for (final entrada in _camposResumenSolicitante())
@@ -909,29 +1198,48 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
       _unidadesSeleccionadas.contains,
     )) {
       final tripulacion = _tripulacionDe(unidad);
-      if (tripulacion.maquinista.trim().isNotEmpty) {
+      final maquinistaId = tripulacion.maquinistaUsuarioId;
+      final maquinista = maquinistaId == null
+          ? null
+          : _directorioGuardia.porId(maquinistaId);
+      if (maquinista != null) {
         personal.add(
           PersonalReporte(
-            nombre: tripulacion.maquinista.trim(),
+            usuarioId: maquinista.id,
+            nombre: maquinista.usuario.nombre,
             funcion: 'Maquinista',
             unidad: unidad,
           ),
         );
       }
-      if (tripulacion.jefeServicio.trim().isNotEmpty) {
+      final jefeId = tripulacion.jefeServicioUsuarioId;
+      final jefe = jefeId == null ? null : _directorioGuardia.porId(jefeId);
+      if (jefe != null) {
         personal.add(
           PersonalReporte(
-            nombre: tripulacion.jefeServicio.trim(),
+            usuarioId: jefe.id,
+            nombre: jefe.usuario.nombre,
             funcion: 'Jefe de servicio',
             unidad: unidad,
           ),
         );
       }
       for (final integrante in tripulacion.personalApoyo) {
+        final funcion = integrante.funcion;
+        if (funcion == null) continue;
+        final perfil = integrante.usaCuenta && integrante.usuarioId != null
+            ? _directorioGuardia.porId(integrante.usuarioId!)
+            : null;
+        final nombre = integrante.usaCuenta
+            ? perfil?.usuario.nombre
+            : integrante.nombreManual.trim();
+        if (nombre == null || nombre.isEmpty) continue;
         personal.add(
           PersonalReporte(
-            nombre: integrante.nombreCompleto.trim(),
-            funcion: integrante.rangoFuncion ?? 'No especificado',
+            usuarioId: perfil?.id,
+            esManual: !integrante.usaCuenta,
+            nombre: nombre,
+            funcion: funcion.etiqueta,
             unidad: unidad,
           ),
         );
@@ -940,7 +1248,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
 
     return ReporteServicio(
       id: ReportesRepositorio.instancia.crearId(),
-      folio: _valor('general:folio'),
+      folio: '',
       categoria: categoria,
       subcategoria: subcategoria,
       camposFormulario: camposFormulario,
@@ -954,7 +1262,6 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
       unidadesAsignadas: _unidadesDisponibles
           .where(_unidadesSeleccionadas.contains)
           .toList(),
-      prioridad: _prioridadSeleccionada,
       personal: personal,
       apoyoExterno: 'No especificado',
       cronologia: EventoCronologia.lineaInicial(DateTime.now()),
@@ -985,14 +1292,6 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     return digitos.length >= 10 ? null : 'Ingresa un teléfono de 10 dígitos.';
   }
 
-  String? _validarFolio(String? valor) {
-    final folio = valor?.trim() ?? '';
-    if (folio.isEmpty) return null;
-    return ReportesRepositorio.instancia.contieneFolio(folio)
-        ? 'El folio $folio ya está registrado.'
-        : null;
-  }
-
   bool _validarPasoActual() {
     switch (_pasoActual) {
       case 0:
@@ -1002,15 +1301,17 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
         return _categoriaSeleccionada != null &&
             _subcategoriaSeleccionada != null;
       case 2:
-        return _tipoSolicitante != null;
+        return true;
       case 3:
+        return _tipoSolicitante != null;
+      case 4:
         if (_unidadesSeleccionadas.isEmpty) return false;
         for (final unidad in _unidadesDisponibles) {
           if (!_unidadesSeleccionadas.contains(unidad)) continue;
-          if (!_tripulacionDe(unidad).completa) return false;
+          if (!_tripulacionValida(unidad)) return false;
         }
         return true;
-      case 4:
+      case 5:
         return _confirmacionMarcada;
       default:
         return false;
@@ -1027,15 +1328,15 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
           return _claveSubcategoria.currentContext;
         }
         return null;
-      case 2:
+      case 3:
         return _tipoSolicitante == null
             ? _claveSolicitante.currentContext
             : null;
-      case 3:
+      case 4:
         return _unidadesSeleccionadas.isEmpty
             ? _claveUnidades.currentContext
             : null;
-      case 4:
+      case 5:
         return !_confirmacionMarcada ? _claveConfirmacion.currentContext : null;
       default:
         return null;
@@ -1088,12 +1389,13 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   }
 
   Future<void> _avanzar() async {
+    if (_registrando) return;
     setState(() {
       _mostrarErrores = true;
-      if (_pasoActual == 3 && _unidadesSeleccionadas.isNotEmpty) {
+      if (_pasoActual == 4 && _unidadesSeleccionadas.isNotEmpty) {
         for (final unidad in _unidadesDisponibles) {
           if (_unidadesSeleccionadas.contains(unidad) &&
-              !_tripulacionDe(unidad).completa) {
+              !_tripulacionValida(unidad)) {
             _unidadActiva = unidad;
             break;
           }
@@ -1102,7 +1404,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     });
 
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
 
     final camposInvalidos =
         _formKey.currentState?.validateGranularly() ??
@@ -1116,12 +1418,50 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
     if (_pasoActual == _titulosPasos.length - 1) {
       final repositorio = ReportesRepositorio.instancia;
       final reporte = _crearReporteDesdeFormulario();
-      repositorio.agregar(
-        reporte,
-        creadoPor: Autenticacion.instancia.usuarioActual,
-      );
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => PantallaBitacora(reporte: reporte)),
+      if (widget.registrar case final registrar?) {
+        setState(() => _registrando = true);
+        try {
+          final folio = await registrar(reporte);
+          if (!mounted) return;
+          Navigator.of(context).pop(folio);
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  error is ErrorAccesoSupabase
+                      ? error.mensaje
+                      : 'No se confirmó el registro. Reintenta el envío.',
+                ),
+              ),
+            );
+          }
+        } finally {
+          if (mounted) setState(() => _registrando = false);
+        }
+        return;
+      }
+      final usuario = Autenticacion.instancia.usuarioActual;
+      if (usuario == null ||
+          !repositorio.agregar(reporte, creadoPor: usuario)) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                usuario?.puedeCrearServicios == true
+                    ? 'No se pudo registrar la alerta.'
+                    : 'Solo Central puede registrar una alerta.',
+              ),
+            ),
+          );
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) =>
+              PantallaBitacora(reporte: repositorio.porId(reporte.id)!),
+        ),
       );
       return;
     }
@@ -1134,7 +1474,7 @@ class _PantallaNuevaAlertaState extends State<PantallaNuevaAlerta> {
   }
 
   void _anterior() {
-    if (_pasoActual == 0) return;
+    if (_pasoActual == 0 || _registrando) return;
     FocusScope.of(context).unfocus();
     setState(() {
       if (_pasoActual == _titulosPasos.length - 1) {

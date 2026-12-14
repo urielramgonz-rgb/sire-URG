@@ -20,7 +20,7 @@ class PantallaAlertaRecibida extends StatelessWidget {
         child: Column(
           children: [
             BarraSuperiorSire(
-              titulo: 'Servicio ${reporte.folioVisible}',
+              titulo: 'Servicio ${reporte.referenciaVisible}',
               mostrarAtras: true,
             ),
             Container(
@@ -55,7 +55,7 @@ class PantallaAlertaRecibida extends StatelessWidget {
                     _CampoInfo('Estado', reporte.estado.etiqueta),
                     const SizedBox(height: 12),
                     CajaInfo(
-                      'Prioridad ${reporte.prioridad} · servicio en curso',
+                      'Servicio en curso',
                       fondo: ColoresApp.azulClaro,
                       colorTexto: ColoresApp.azul,
                       alineacion: TextAlign.center,

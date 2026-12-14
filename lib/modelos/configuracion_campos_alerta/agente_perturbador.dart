@@ -55,7 +55,7 @@ const Map<String, List<CampoAlerta>> _camposAgentePerturbador = {
       unidad: 'cm',
       decimal: true,
     ),
-    CampoAlerta.siNo('personas', '¿Hay personas aisladas o atrapadas?'),
+    CampoAlerta.siNo('personas_aisladas', '¿Hay personas aisladas?'),
     CampoAlerta.siNo('vehiculos', '¿Hay vehículos varados?'),
     CampoAlerta.siNo('vias', '¿Hay vías bloqueadas?'),
     CampoAlerta.siNo('servicios', '¿Se reportan servicios interrumpidos?'),

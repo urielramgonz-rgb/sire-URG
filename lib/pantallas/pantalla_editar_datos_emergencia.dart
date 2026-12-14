@@ -31,6 +31,14 @@ class _PantallaEditarDatosEmergenciaState
   static const _bloquesPersonas = ['personas_atrapadas', 'personas_lesionadas'];
 
   Map<String, String> get _campos => widget.reporte.camposFormulario;
+  bool get _esIncendioIndustrial =>
+      widget.reporte.categoria == 'INCENDIO' &&
+      widget.reporte.subcategoria == 'Industrial';
+  ConfiguracionSeccionPersonas? get _configuracionPersonas =>
+      ConfiguracionSeccionPersonas.para(
+        widget.reporte.categoria,
+        widget.reporte.subcategoria,
+      );
 
   @override
   void initState() {
@@ -149,10 +157,60 @@ class _PantallaEditarDatosEmergenciaState
     });
   }
 
+  void _actualizarCamposPersonas(
+    Map<String, String> campos,
+    ConfiguracionSeccionPersonas configuracion,
+  ) {
+    for (final id in [
+      if (configuracion.mostrarAtrapadas) 'personas_atrapadas',
+      if (configuracion.mostrarLesionadas) 'personas_lesionadas',
+    ]) {
+      final respuesta = _respuestasPersonas[id];
+      if (respuesta == null) continue;
+      campos[id] = respuesta;
+      if (respuesta == 'Sí') {
+        final desconocida = id == 'personas_atrapadas'
+            ? _cantidadAtrapadasDesconocida
+            : _cantidadLesionadasDesconocida;
+        final cantidad = _controladores['cantidad_$id']!.text.trim();
+        campos['cantidad_$id'] = desconocida
+            ? 'Cantidad desconocida'
+            : cantidad.ifEmpty('Pendiente de completar');
+        campos['cantidad_${id}_desconocida'] = desconocida ? 'Sí' : 'No';
+      } else {
+        campos.remove('cantidad_$id');
+        campos.remove('cantidad_${id}_desconocida');
+      }
+    }
+  }
+
+  void _guardarCampos(Map<String, String> campos) {
+    final guardado = ReportesRepositorio.instancia.actualizarDatosEmergencia(
+      id: widget.reporte.id,
+      camposFormulario: campos,
+      usuario: Autenticacion.instancia.usuarioActual,
+    );
+    if (!guardado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron guardar los cambios.')),
+      );
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
 
     final campos = Map<String, String>.from(_campos);
+    if (!_esIncendioIndustrial) {
+      final configuracionPersonas = _configuracionPersonas;
+      if (configuracionPersonas == null) return;
+      _actualizarCamposPersonas(campos, configuracionPersonas);
+      _guardarCampos(campos);
+      return;
+    }
+
     for (final id in ['instalacion', 'magnitud', 'propagacion']) {
       final opciones = ConfiguracionCamposAlerta
           .porCategoria['INCENDIO']!['Industrial']!
@@ -179,43 +237,17 @@ class _PantallaEditarDatosEmergenciaState
         ? 'Desconocido'
         : _controladores['materiales']!.text.trim();
 
-    for (final id in _bloquesPersonas) {
-      final respuesta = _respuestasPersonas[id];
-      if (respuesta == null) continue;
-      campos[id] = respuesta;
-      if (respuesta == 'Sí') {
-        final desconocida = id == 'personas_atrapadas'
-            ? _cantidadAtrapadasDesconocida
-            : _cantidadLesionadasDesconocida;
-        final cantidad = _controladores['cantidad_$id']!.text.trim();
-        campos['cantidad_$id'] = desconocida
-            ? 'Cantidad desconocida'
-            : cantidad.ifEmpty('Pendiente de completar');
-        campos['cantidad_${id}_desconocida'] = desconocida ? 'Sí' : 'No';
-      } else {
-        campos.remove('cantidad_$id');
-        campos.remove('cantidad_${id}_desconocida');
-      }
-    }
+    _actualizarCamposPersonas(campos, const ConfiguracionSeccionPersonas());
     campos['observaciones_adicionales'] =
         _controladores['observaciones_adicionales']!.text.trim();
 
-    final guardado = ReportesRepositorio.instancia.actualizarDatosEmergencia(
-      id: widget.reporte.id,
-      camposFormulario: campos,
-      usuario: Autenticacion.instancia.usuarioActual,
-    );
-    if (!guardado) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudieron guardar los cambios.')),
-      );
-      return;
-    }
-    if (mounted) Navigator.of(context).pop();
+    _guardarCampos(campos);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_esIncendioIndustrial) return _buildEdicionPersonas();
+
     final configuracion =
         ConfiguracionCamposAlerta.porCategoria['INCENDIO']!['Industrial']!;
     final opcionesInstalacion = configuracion
@@ -234,7 +266,7 @@ class _PantallaEditarDatosEmergenciaState
         child: Column(
           children: [
             BarraSuperiorSire(
-              titulo: 'Editar emergencia · ${widget.reporte.folioVisible}',
+              titulo: 'Editar emergencia · ${widget.reporte.referenciaVisible}',
               mostrarAtras: true,
             ),
             Expanded(
@@ -388,6 +420,80 @@ class _PantallaEditarDatosEmergenciaState
     );
   }
 
+  Widget _buildEdicionPersonas() {
+    final configuracion = _configuracionPersonas!;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            BarraSuperiorSire(
+              titulo: 'Editar emergencia · ${widget.reporte.referenciaVisible}',
+              mostrarAtras: true,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Actualiza la información de personas atrapadas o lesionadas.',
+                            style: TextStyle(
+                              color: ColoresApp.atenuado,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          _SeccionPersonasEditar(
+                            mostrarAtrapadas: configuracion.mostrarAtrapadas,
+                            mostrarLesionadas: configuracion.mostrarLesionadas,
+                            respuestas: _respuestasPersonas,
+                            cantidadAtrapadas:
+                                _controladores['cantidad_personas_atrapadas']!,
+                            cantidadLesionadas:
+                                _controladores['cantidad_personas_lesionadas']!,
+                            atrapadasDesconocida: _cantidadAtrapadasDesconocida,
+                            lesionadasDesconocida:
+                                _cantidadLesionadasDesconocida,
+                            alCambiarRespuesta: _cambiarRespuesta,
+                            alCambiarDesconocida: _cambiarCantidadDesconocida,
+                            validarCantidad: _validarCantidad,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _guardar,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('GUARDAR CAMBIOS'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ColoresApp.azulMarino,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _bloqueCampoEditar(Widget contenido) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -490,6 +596,8 @@ class _PantallaEditarDatosEmergenciaState
 
 class _SeccionPersonasEditar extends StatelessWidget {
   const _SeccionPersonasEditar({
+    this.mostrarAtrapadas = true,
+    this.mostrarLesionadas = true,
     required this.respuestas,
     required this.cantidadAtrapadas,
     required this.cantidadLesionadas,
@@ -500,6 +608,8 @@ class _SeccionPersonasEditar extends StatelessWidget {
     required this.validarCantidad,
   });
 
+  final bool mostrarAtrapadas;
+  final bool mostrarLesionadas;
   final Map<String, String?> respuestas;
   final TextEditingController cantidadAtrapadas;
   final TextEditingController cantidadLesionadas;
@@ -514,25 +624,27 @@ class _SeccionPersonasEditar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _persona(
-          etiqueta: '¿Hay personas atrapadas?',
-          etiquetaCantidad:
-              'Número aproximado de personas atrapadas (opcional)',
-          id: 'personas_atrapadas',
-          respuesta: respuestas['personas_atrapadas'],
-          controlador: cantidadAtrapadas,
-          desconocida: atrapadasDesconocida,
-        ),
-        const SizedBox(height: 14),
-        _persona(
-          etiqueta: '¿Hay personas lesionadas?',
-          etiquetaCantidad:
-              'Número aproximado de personas lesionadas (opcional)',
-          id: 'personas_lesionadas',
-          respuesta: respuestas['personas_lesionadas'],
-          controlador: cantidadLesionadas,
-          desconocida: lesionadasDesconocida,
-        ),
+        if (mostrarAtrapadas)
+          _persona(
+            etiqueta: '¿Hay personas atrapadas?',
+            etiquetaCantidad:
+                'Número aproximado de personas atrapadas (opcional)',
+            id: 'personas_atrapadas',
+            respuesta: respuestas['personas_atrapadas'],
+            controlador: cantidadAtrapadas,
+            desconocida: atrapadasDesconocida,
+          ),
+        if (mostrarAtrapadas && mostrarLesionadas) const SizedBox(height: 14),
+        if (mostrarLesionadas)
+          _persona(
+            etiqueta: '¿Hay personas lesionadas?',
+            etiquetaCantidad:
+                'Número aproximado de personas lesionadas (opcional)',
+            id: 'personas_lesionadas',
+            respuesta: respuestas['personas_lesionadas'],
+            controlador: cantidadLesionadas,
+            desconocida: lesionadasDesconocida,
+          ),
       ],
     );
   }

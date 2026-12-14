@@ -37,12 +37,12 @@ class CampoAlerta {
     bool opcional = false,
     bool permiteDesconocido = false,
   }) : this._(
-        id,
-        etiqueta,
-        largo ? TipoCampoAlerta.textoLargo : TipoCampoAlerta.textoCorto,
-        obligatorio: !opcional,
-        permiteDesconocido: permiteDesconocido,
-      );
+         id,
+         etiqueta,
+         largo ? TipoCampoAlerta.textoLargo : TipoCampoAlerta.textoCorto,
+         obligatorio: !opcional,
+         permiteDesconocido: permiteDesconocido,
+       );
 
   const CampoAlerta.seleccion(
     String id,
@@ -126,4 +126,116 @@ class ConfiguracionCamposAlerta {
     'AGENTE PERTURBADOR': _camposAgentePerturbador,
     'SERVICIO ESPECIAL': _camposServicioEspecial,
   };
+}
+
+/// Define en qué clasificaciones se captura información de personas afectadas.
+/// Los campos equivalentes del formulario original se sustituyen por el bloque
+/// común para evitar preguntas o cantidades duplicadas.
+class ConfiguracionSeccionPersonas {
+  const ConfiguracionSeccionPersonas({
+    this.mostrarAtrapadas = true,
+    this.mostrarLesionadas = true,
+    this.camposReemplazados = const {},
+    this.insertarDespuesDe,
+  });
+
+  final bool mostrarAtrapadas;
+  final bool mostrarLesionadas;
+  final Set<String> camposReemplazados;
+  final String? insertarDespuesDe;
+
+  static const Map<String, Map<String, ConfiguracionSeccionPersonas>>
+  porCategoria = {
+    'INCENDIO': {
+      'Industrial': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'propagacion',
+      ),
+      'Comercio': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_dentro',
+      ),
+      'Casa habitación': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_dentro',
+      ),
+      'Transporte': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_dentro',
+      ),
+      'Bodega': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_dentro',
+      ),
+      'Otro': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_riesgo',
+      ),
+    },
+    'ACCIDENTES': {
+      'Aéreos': ConfiguracionSeccionPersonas(camposReemplazados: {'personas'}),
+      'Acuáticos': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionadas'},
+        insertarDespuesDe: 'desaparecidas',
+      ),
+      'Ferroviarios': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'personas'},
+      ),
+      'Choque': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionadas', 'atrapadas'},
+        insertarDespuesDe: 'vehiculos',
+      ),
+      'Volcadura': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'atrapadas'},
+      ),
+      'Salida de camino': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'atrapadas'},
+      ),
+      'Otro': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionados', 'atrapadas'},
+        insertarDespuesDe: 'personas',
+      ),
+    },
+    'RESCATE': {
+      'Automovilístico': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'atrapadas'},
+        insertarDespuesDe: 'prensadas',
+      ),
+      'Montaña': ConfiguracionSeccionPersonas(insertarDespuesDe: 'personas'),
+      'Acuático': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionadas'},
+      ),
+      'BREC': ConfiguracionSeccionPersonas(camposReemplazados: {'atrapadas'}),
+      'Zanjas': ConfiguracionSeccionPersonas(camposReemplazados: {'atrapadas'}),
+      'Cuevas': ConfiguracionSeccionPersonas(camposReemplazados: {'lesiones'}),
+      'RIT': ConfiguracionSeccionPersonas(insertarDespuesDe: 'bomberos'),
+      'Otro': ConfiguracionSeccionPersonas(camposReemplazados: {'atrapadas'}),
+    },
+    'AGENTE PERTURBADOR': {
+      'Sismo': ConfiguracionSeccionPersonas(camposReemplazados: {'personas'}),
+      'Inundación': ConfiguracionSeccionPersonas(
+        insertarDespuesDe: 'personas_aisladas',
+      ),
+      'Tormentas': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionadas'},
+      ),
+      'Enjambres': ConfiguracionSeccionPersonas(
+        mostrarAtrapadas: false,
+        camposReemplazados: {'lesionadas'},
+      ),
+    },
+    'MAT. PELIGROSO': {
+      'Explosión': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'lesionadas'},
+      ),
+      'Incendio': ConfiguracionSeccionPersonas(
+        camposReemplazados: {'atrapadas'},
+      ),
+    },
+    'SERVICIO ESPECIAL': {
+      'Animales peligrosos': ConfiguracionSeccionPersonas(
+        mostrarAtrapadas: false,
+        camposReemplazados: {'lesionadas'},
+      ),
+    },
+  };
+
+  static ConfiguracionSeccionPersonas? para(
+    String? categoria,
+    String? subtipo,
+  ) => porCategoria[categoria]?[subtipo];
 }

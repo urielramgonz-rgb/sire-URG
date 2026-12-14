@@ -1,6 +1,7 @@
 // Datos y utilidades compartidas por las pruebas.
 
 import 'package:sire/modelos/enums.dart';
+import 'package:sire/modelos/funcion_operativa.dart';
 import 'package:sire/modelos/reporte_servicio.dart';
 import 'package:sire/modelos/usuario.dart';
 
@@ -13,6 +14,7 @@ const usuarioCampo = Usuario(
   telefono: '5550000011',
   nombre: 'Campo Uno',
   rol: RolUsuario.campo,
+  funciones: {FuncionOperativa.bombero},
   unidad: 'BYP01',
 );
 
@@ -22,6 +24,7 @@ const usuarioOtraUnidad = Usuario(
   telefono: '5550000012',
   nombre: 'Campo Dos',
   rol: RolUsuario.campo,
+  funciones: {FuncionOperativa.bombero},
   unidad: 'BYP02',
 );
 
@@ -39,6 +42,7 @@ const usuarioInactivo = Usuario(
   telefono: '5550000014',
   nombre: 'Campo Inactivo',
   rol: RolUsuario.campo,
+  funciones: {FuncionOperativa.bombero},
   unidad: 'BYP01',
   activo: false,
 );
@@ -83,7 +87,6 @@ ReporteServicio reportePrueba({
     solicitante: 'C4 (Central)',
     datosSolicitante: const {},
     unidadesAsignadas: unidades,
-    prioridad: PrioridadServicio.alta,
     personal: const [],
     apoyoExterno: 'No especificado',
     cronologia: cronologia ?? EventoCronologia.lineaInicial(horaBase),

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:sire/modelos/funcion_operativa.dart';
 import 'package:sire/modelos/usuario.dart';
 
 import 'soporte.dart';
@@ -10,16 +11,20 @@ void main() {
       expect(usuarioCampo.canTakeService(), isTrue);
     });
 
-    test('Campo sin unidad asignada no puede', () {
-      const sinUnidad = Usuario(
-        nombreUsuario: 'sin.unidad',
-        correoElectronico: 'sin.unidad@example.test',
-        telefono: '5550000021',
-        nombre: 'Sin unidad',
-        rol: RolUsuario.campo,
-      );
-      expect(sinUnidad.canTakeService(), isFalse);
-    });
+    test(
+      'Campo activo sin unidad fija también puede atender reportes asignados',
+      () {
+        const sinUnidad = Usuario(
+          nombreUsuario: 'sin.unidad',
+          correoElectronico: 'sin.unidad@example.test',
+          telefono: '5550000021',
+          nombre: 'Sin unidad',
+          rol: RolUsuario.campo,
+          funciones: {FuncionOperativa.maquinista},
+        );
+        expect(sinUnidad.canTakeService(), isTrue);
+      },
+    );
 
     test('Campo inactivo no puede', () {
       expect(usuarioInactivo.canTakeService(), isFalse);

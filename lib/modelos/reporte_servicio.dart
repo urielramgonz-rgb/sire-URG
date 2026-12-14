@@ -1,4 +1,5 @@
 import 'enums.dart';
+import 'usuario.dart';
 
 /// Formato HH:mm usado en cronologías y reportes.
 String formatearHora(DateTime momento) {
@@ -19,10 +20,10 @@ class ReporteServicio {
     required this.solicitante,
     required this.datosSolicitante,
     required this.unidadesAsignadas,
-    required this.prioridad,
     required this.personal,
     required this.apoyoExterno,
     required this.cronologia,
+    this.folioSire,
     this.eventosCampo = '',
     this.corporacionesApoyo = const [],
     this.estadoCorporacionesApoyo = 'No especificado',
@@ -34,6 +35,7 @@ class ReporteServicio {
 
   final String id;
   final String folio;
+  final String? folioSire;
   final String categoria;
   final String subcategoria;
   final Map<String, String> camposFormulario;
@@ -42,7 +44,6 @@ class ReporteServicio {
   final String solicitante;
   final Map<String, String> datosSolicitante;
   final List<String> unidadesAsignadas;
-  final PrioridadServicio prioridad;
   final List<PersonalReporte> personal;
   final String apoyoExterno;
   final List<EventoCronologia> cronologia;
@@ -97,6 +98,8 @@ class ReporteServicio {
   );
 
   ReporteServicio _copiar({
+    String? nuevoFolio,
+    String? nuevoFolioSire,
     List<EventoCronologia>? nuevaCronologia,
     DatosServicioReporte? datos,
     Map<String, String>? nuevosCamposFormulario,
@@ -104,7 +107,8 @@ class ReporteServicio {
     final d = datos ?? datosServicio;
     return ReporteServicio(
       id: id,
-      folio: folio,
+      folio: nuevoFolio ?? folio,
+      folioSire: nuevoFolioSire ?? folioSire,
       categoria: categoria,
       subcategoria: subcategoria,
       camposFormulario: nuevosCamposFormulario ?? camposFormulario,
@@ -113,7 +117,6 @@ class ReporteServicio {
       solicitante: solicitante,
       datosSolicitante: datosSolicitante,
       unidadesAsignadas: unidadesAsignadas,
-      prioridad: prioridad,
       personal: personal,
       apoyoExterno: apoyoExterno,
       cronologia: nuevaCronologia ?? cronologia,
@@ -129,6 +132,12 @@ class ReporteServicio {
 
   ReporteServicio conDatosServicio(DatosServicioReporte datos) =>
       _copiar(datos: datos);
+
+  ReporteServicio conFolio(String nuevoFolio) =>
+      _copiar(nuevoFolio: nuevoFolio.trim());
+
+  ReporteServicio conFolioSire(String nuevoFolio) =>
+      _copiar(nuevoFolioSire: nuevoFolio);
 
   ReporteServicio conCronologia(List<EventoCronologia> nueva) =>
       _copiar(nuevaCronologia: List.unmodifiable(nueva));
@@ -160,10 +169,75 @@ class ReporteServicio {
   );
 
   String get folioVisible => folio.trim().isEmpty ? 'Sin folio' : folio;
+  String get referenciaVisible => folioSire ?? folioVisible;
   String get unidadesTexto => unidadesAsignadas.join(', ');
-  String get personalTexto =>
-      personal.map((persona) => persona.nombre).join(', ');
+  String get personalTexto {
+    final nombres = <String, String>{};
+    for (final persona in personal) {
+      nombres.putIfAbsent(
+        persona.usuarioId ?? _normalizarNombre(persona.nombre),
+        () => persona.nombre,
+      );
+    }
+    return nombres.values.join(', ');
+  }
+
+  /// Identificadores únicos de quienes deben recibir la alerta.
+  List<String> get destinatariosAlerta => List.unmodifiable(
+    personal.map((persona) => persona.usuarioId).whereType<String>().toSet(),
+  );
+
+  /// Comprueba la asignación individual al servicio.
+  /// Reportes anteriores sin cuenta vinculada conservan acceso por nombre;
+  /// reportes antiguos sin tripulación usan la unidad como compatibilidad.
+  bool incluyePersonal(Usuario usuario) {
+    if (personal.isEmpty) {
+      return usuario.unidad != null &&
+          unidadesAsignadas.contains(usuario.unidad);
+    }
+    return personal.any((persona) {
+      if (persona.usuarioId != null) {
+        return persona.usuarioId == usuario.nombreUsuario;
+      }
+      if (persona.esManual) return false;
+      return _normalizarNombre(persona.nombre) ==
+          _normalizarNombre(usuario.nombre);
+    });
+  }
+
+  List<String> unidadesDePersonal(Usuario usuario) {
+    if (personal.isEmpty) {
+      return usuario.unidad != null &&
+              unidadesAsignadas.contains(usuario.unidad)
+          ? [usuario.unidad!]
+          : const [];
+    }
+    return List.unmodifiable(
+      personal
+          .where((persona) {
+            if (persona.usuarioId != null) {
+              return persona.usuarioId == usuario.nombreUsuario;
+            }
+            if (persona.esManual) return false;
+            return _normalizarNombre(persona.nombre) ==
+                _normalizarNombre(usuario.nombre);
+          })
+          .map((persona) => persona.unidad)
+          .toSet(),
+    );
+  }
 }
+
+String _normalizarNombre(String valor) => valor
+    .trim()
+    .toLowerCase()
+    .replaceAll('á', 'a')
+    .replaceAll('é', 'e')
+    .replaceAll('í', 'i')
+    .replaceAll('ó', 'o')
+    .replaceAll('ú', 'u')
+    .replaceAll('ü', 'u')
+    .replaceAll(RegExp(r'\s+'), ' ');
 
 class DatosServicioReporte {
   const DatosServicioReporte({
@@ -204,8 +278,15 @@ class PersonalReporte {
     required this.nombre,
     required this.funcion,
     required this.unidad,
+    this.usuarioId,
+    this.esManual = false,
   });
 
+  /// Nombre de cuenta estable para identificar al destinatario.
+  final String? usuarioId;
+
+  /// Personal capturado en el reporte sin cuenta ni acceso a la aplicación.
+  final bool esManual;
   final String nombre;
   final String funcion;
   final String unidad;
@@ -220,18 +301,18 @@ class EventoCronologia {
     this.detalle = '',
   });
 
-  /// Línea de tiempo nueva: solo el envío del reporte queda registrado.
+  /// La línea inicial registra la creación en Central, no una notificación.
   static List<EventoCronologia> lineaInicial(
-    DateTime enviadoEn, {
+    DateTime registradoEn, {
     String detalle = 'Central',
   }) {
     final eventos = <EventoCronologia>[];
     for (final estatus in EstatusServicio.values) {
-      if (estatus == EstatusServicio.alertaEnviada) {
+      if (estatus == EstatusServicio.reporteRegistrado) {
         eventos.add(
           EventoCronologia(
             estatus: estatus,
-            marcadoEn: enviadoEn,
+            marcadoEn: registradoEn,
             detalle: detalle,
           ),
         );

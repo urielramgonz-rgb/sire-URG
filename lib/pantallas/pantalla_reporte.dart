@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../tema/colores_app.dart';
 import '../componentes/widgets_comunes.dart';
 import '../componentes/barra_superior.dart';
+import '../componentes/exportar_pdf_unidad.dart';
 import '../datos/autenticacion.dart';
+import '../datos/datos_pdf_unidad.dart';
 import '../datos/repositorio_reportes.dart';
 import '../modelos/configuracion_campos_alerta.dart';
 import '../modelos/reporte_servicio.dart';
 import 'pantalla_editar_datos_emergencia.dart';
-import 'pantalla_panel_central.dart';
 import 'pantalla_panel_campo.dart';
 
 String _nombreCorporacionVisible(String identidad) => switch (identidad) {
@@ -33,6 +34,45 @@ const _acentosApoyo = [
 String _datoOpcional(String? valor) =>
     valor == null || valor.trim().isEmpty ? 'No especificado' : valor;
 
+Future<String?> _dialogoFolioC4(BuildContext context, String folioActual) {
+  var folio = folioActual;
+  final claveFormulario = GlobalKey<FormState>();
+  return showDialog<String>(
+    context: context,
+    builder: (contexto) => AlertDialog(
+      title: const Text('Folio C4'),
+      content: Form(
+        key: claveFormulario,
+        child: TextFormField(
+          initialValue: folioActual,
+          onSaved: (valor) => folio = valor!.trim(),
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(labelText: 'Folio C4'),
+          validator: (valor) => valor == null || valor.trim().isEmpty
+              ? 'Escribe el folio que proporcionó C4.'
+              : null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(contexto).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: () {
+            final formulario = claveFormulario.currentState;
+            if (formulario == null || !formulario.validate()) return;
+            formulario.save();
+            Navigator.of(contexto).pop(folio);
+          },
+          child: const Text('Guardar'),
+        ),
+      ],
+    ),
+  );
+}
+
 /// S8 · Reporte del servicio seleccionado.
 class PantallaReporte extends StatelessWidget {
   final bool esCentral;
@@ -50,10 +90,20 @@ class PantallaReporte extends StatelessWidget {
     return AnimatedBuilder(
       animation: repositorio,
       builder: (context, _) {
-        final reporteActual = repositorio.porId(reporte.id) ?? reporte;
+        final reporteActual =
+            (esCentral
+                ? repositorio.porIdParaCentral(reporte.id)
+                : repositorio.porId(reporte.id)) ??
+            reporte;
         final esIncendioIndustrial =
             reporteActual.categoria == 'INCENDIO' &&
             reporteActual.subcategoria == 'Industrial';
+        final permiteEdicionDePersonas =
+            ConfiguracionSeccionPersonas.para(
+              reporteActual.categoria,
+              reporteActual.subcategoria,
+            ) !=
+            null;
         final puedeEditar =
             esCentral &&
             Autenticacion.instancia.usuarioActual?.puedeCrearServicios == true;
@@ -63,7 +113,7 @@ class PantallaReporte extends StatelessWidget {
             child: Column(
               children: [
                 BarraSuperiorSire(
-                  titulo: 'Reporte · ${reporteActual.folioVisible}',
+                  titulo: 'Reporte · ${reporteActual.referenciaVisible}',
                   mostrarAtras: true,
                 ),
                 Expanded(
@@ -75,7 +125,40 @@ class PantallaReporte extends StatelessWidget {
                         const EtiquetaRol.todos(texto: 'CENTRAL Y CAMPO'),
                         const SizedBox(height: 16),
                         _TarjetaReporte(reporte: reporteActual),
-                        if (puedeEditar && esIncendioIndustrial) ...[
+                        if (puedeEditar) ...[
+                          const SizedBox(height: 14),
+                          BotonSire(
+                            etiqueta: reporteActual.folio.trim().isEmpty
+                                ? 'REGISTRAR FOLIO C4'
+                                : 'EDITAR FOLIO C4',
+                            conBorde: true,
+                            tamanoFuente: 14,
+                            alPresionar: () async {
+                              final folio = await _dialogoFolioC4(
+                                context,
+                                reporteActual.folio,
+                              );
+                              if (folio == null) return;
+                              final actualizado = repositorio.actualizarFolioC4(
+                                id: reporteActual.id,
+                                folio: folio,
+                                usuario: Autenticacion.instancia.usuarioActual,
+                              );
+                              if (!actualizado && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Ese folio ya está registrado o no se pudo guardar.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ],
+                        if (puedeEditar &&
+                            (esIncendioIndustrial ||
+                                permiteEdicionDePersonas)) ...[
                           const SizedBox(height: 14),
                           BotonSire(
                             etiqueta: 'EDITAR DATOS DE EMERGENCIA',
@@ -95,29 +178,47 @@ class PantallaReporte extends StatelessWidget {
                         const SizedBox(height: 20),
                         Row(
                           children: [
-                            Expanded(
-                              child: BotonSire(
-                                etiqueta: 'ENVIAR A CENTRAL',
-                                tamanoFuente: 15,
-                                alPresionar: () {
-                                  Navigator.of(context).pushAndRemoveUntil(
-                                    MaterialPageRoute(
-                                      builder: (_) => esCentral
-                                          ? const PantallaPanelCentral()
-                                          : const PantallaPanelCampo(),
-                                    ),
-                                    (ruta) => ruta.isFirst,
-                                  );
-                                },
+                            if (!esCentral)
+                              Expanded(
+                                child: BotonSire(
+                                  etiqueta: 'ENVIAR A CENTRAL',
+                                  tamanoFuente: 15,
+                                  alPresionar: () {
+                                    final usuario =
+                                        Autenticacion.instancia.usuarioActual;
+                                    if (usuario == null ||
+                                        !repositorio.publicarDatosServicio(
+                                          reporteActual.id,
+                                          usuario: usuario,
+                                        )) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'No se pudo enviar el reporte.',
+                                              ),
+                                            ),
+                                          );
+                                      return;
+                                    }
+                                    Navigator.of(context).pushAndRemoveUntil(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const PantallaPanelCampo(),
+                                      ),
+                                      (ruta) => ruta.isFirst,
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
+                            if (!esCentral) const SizedBox(width: 12),
                             Expanded(
                               child: BotonSire(
                                 etiqueta: 'PDF',
                                 conBorde: true,
                                 tamanoFuente: 15,
-                                alPresionar: () {},
+                                alPresionar: () =>
+                                    _exportar(context, reporteActual),
                               ),
                             ),
                           ],
@@ -133,6 +234,35 @@ class PantallaReporte extends StatelessWidget {
       },
     );
   }
+
+  Future<void> _exportar(BuildContext context, ReporteServicio actual) async {
+    final unidades = actual.unidadesAsignadas;
+    if (unidades.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El reporte todavía no tiene unidades asignadas.'),
+        ),
+      );
+      return;
+    }
+    final unidad = unidades.length == 1
+        ? unidades.single
+        : await showDialog<String>(
+            context: context,
+            builder: (dialogo) => SimpleDialog(
+              title: const Text('Unidad para el PDF'),
+              children: [
+                for (final clave in unidades)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(dialogo).pop(clave),
+                    child: Text(clave),
+                  ),
+              ],
+            ),
+          );
+    if (unidad == null || !context.mounted) return;
+    await exportarPdfUnidad(context, datosPdfDeUnidadLocal(actual, unidad));
+  }
 }
 
 class _TarjetaReporte extends StatelessWidget {
@@ -140,7 +270,7 @@ class _TarjetaReporte extends StatelessWidget {
 
   final ReporteServicio reporte;
 
-  String _etiquetaCampoIndustrial(String id) {
+  String _etiquetaCampoAdicional(String id) {
     return switch (id) {
       'personas_atrapadas' => '¿Hay personas atrapadas?',
       'personas_lesionadas' => '¿Hay personas lesionadas?',
@@ -164,6 +294,10 @@ class _TarjetaReporte extends StatelessWidget {
         ConfiguracionCamposAlerta.porCategoria[reporte.categoria]?[reporte
             .subcategoria] ??
         const <CampoAlerta>[];
+    final configuracionPersonas = ConfiguracionSeccionPersonas.para(
+      reporte.categoria,
+      reporte.subcategoria,
+    );
     final tripulaciones = reporte.unidadesAsignadas.map((unidad) {
       final personas = reporte.personal
           .where((persona) => persona.unidad == unidad)
@@ -248,10 +382,57 @@ class _TarjetaReporte extends StatelessWidget {
           titulo: 'Detalles de la emergencia',
           datos: [
             for (final campo in camposCategoria)
+              if (!(configuracionPersonas?.camposReemplazados.contains(
+                        campo.id,
+                      ) ??
+                      false) ||
+                  reporte.camposFormulario.containsKey(campo.id))
+                MapEntry(
+                  campo.etiqueta,
+                  _datoOpcional(reporte.camposFormulario[campo.id]),
+                ),
+            if (reporte.camposFormulario.containsKey('personas') &&
+                reporte.categoria == 'INCENDIO' &&
+                const {
+                  'Comercio',
+                  'Casa habitación',
+                  'Transporte',
+                  'Bodega',
+                }.contains(reporte.subcategoria))
               MapEntry(
-                campo.etiqueta,
-                _datoOpcional(reporte.camposFormulario[campo.id]),
+                '¿Hay personas dentro o atrapadas? (registro anterior)',
+                _datoOpcional(reporte.camposFormulario['personas']),
               ),
+            if (reporte.camposFormulario.containsKey('personas') &&
+                reporte.categoria == 'INCENDIO' &&
+                reporte.subcategoria == 'Otro')
+              MapEntry(
+                '¿Hay personas atrapadas o en riesgo? (registro anterior)',
+                _datoOpcional(reporte.camposFormulario['personas']),
+              ),
+            if (reporte.camposFormulario.containsKey('personas') &&
+                reporte.categoria == 'AGENTE PERTURBADOR' &&
+                reporte.subcategoria == 'Inundación')
+              MapEntry(
+                '¿Hay personas aisladas o atrapadas? (registro anterior)',
+                _datoOpcional(reporte.camposFormulario['personas']),
+              ),
+            if (configuracionPersonas != null)
+              for (final campo in [
+                if (configuracionPersonas.mostrarAtrapadas)
+                  'personas_atrapadas',
+                if (configuracionPersonas.mostrarLesionadas)
+                  'personas_lesionadas',
+                if (configuracionPersonas.mostrarAtrapadas)
+                  'cantidad_personas_atrapadas',
+                if (configuracionPersonas.mostrarLesionadas)
+                  'cantidad_personas_lesionadas',
+              ])
+                if (reporte.camposFormulario.containsKey(campo))
+                  MapEntry(
+                    _etiquetaCampoAdicional(campo),
+                    _datoOpcional(reporte.camposFormulario[campo]),
+                  ),
             if (reporte.categoria == 'INCENDIO' &&
                 reporte.subcategoria == 'Industrial') ...[
               if (reporte.camposFormulario.containsKey(
@@ -264,10 +445,6 @@ class _TarjetaReporte extends StatelessWidget {
                   ),
                 ),
               for (final campo in [
-                'personas_atrapadas',
-                'personas_lesionadas',
-                'cantidad_personas_atrapadas',
-                'cantidad_personas_lesionadas',
                 'materiales_peligrosos',
                 'sustancias_peligrosas',
                 'ubicacion_materiales_peligrosos',
@@ -275,7 +452,7 @@ class _TarjetaReporte extends StatelessWidget {
               ])
                 if (reporte.camposFormulario.containsKey(campo))
                   MapEntry(
-                    _etiquetaCampoIndustrial(campo),
+                    _etiquetaCampoAdicional(campo),
                     _datoOpcional(reporte.camposFormulario[campo]),
                   ),
             ],
@@ -284,6 +461,8 @@ class _TarjetaReporte extends StatelessWidget {
         _TarjetaSeccionReporte(
           titulo: 'Reporte',
           datos: [
+            if (reporte.folioSire case final folio?)
+              MapEntry('Folio SIRE', folio),
             MapEntry('Folio C4', reporte.folioVisible),
             MapEntry('Quién reporta', _datoOpcional(reporte.solicitante)),
             for (final dato in reporte.datosSolicitante.entries)
@@ -295,7 +474,12 @@ class _TarjetaReporte extends StatelessWidget {
           datos: [
             MapEntry('Ubicación del evento', _datoOpcional(reporte.ubicacion)),
             for (final dato in reporte.detallesUbicacion.entries)
-              MapEntry(dato.key, _datoOpcional(dato.value)),
+              MapEntry(
+                dato.key == 'Referencias'
+                    ? 'Referencias adicionales'
+                    : dato.key,
+                _datoOpcional(dato.value),
+              ),
           ],
         ),
         ...tripulaciones,
@@ -303,7 +487,6 @@ class _TarjetaReporte extends StatelessWidget {
           titulo: 'Despacho',
           datos: [
             MapEntry('Unidades', _datoOpcional(reporte.unidadesTexto)),
-            MapEntry('Prioridad', _datoOpcional(reporte.prioridad.etiqueta)),
             MapEntry('Estado', _datoOpcional(reporte.estado.etiqueta)),
           ],
         ),

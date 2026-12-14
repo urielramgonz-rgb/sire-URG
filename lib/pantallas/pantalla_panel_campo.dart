@@ -23,7 +23,6 @@ class PantallaPanelCampo extends StatelessWidget {
   Widget build(BuildContext context) {
     final repositorio = ReportesRepositorio.instancia;
     final usuario = Autenticacion.instancia.usuarioActual;
-    final unidad = usuario?.unidad;
     final puedeAtender = usuario != null && usuario.canTakeService();
     return Scaffold(
       backgroundColor: ColoresApp.fondo,
@@ -53,8 +52,7 @@ class PantallaPanelCampo extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 children: [
                   Text(
-                    '${usuario?.nombre ?? 'Sin sesión'}'
-                    '${unidad == null ? '' : ' · Unidad $unidad'}',
+                    usuario?.nombre ?? 'Sin sesión',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -63,7 +61,7 @@ class PantallaPanelCampo extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Bomberos y Paramédicos SMA',
+                    'Personal de respuesta SMA',
                     style: TextStyle(fontSize: 14, color: ColoresApp.atenuado),
                   ),
                   const SizedBox(height: 24),
@@ -82,13 +80,15 @@ class PantallaPanelCampo extends StatelessWidget {
                   AnimatedBuilder(
                     animation: repositorio,
                     builder: (context, _) {
-                      if (!puedeAtender || unidad == null) {
+                      if (!puedeAtender) {
                         return const Text(
-                          'Tu cuenta no puede recibir ni atender servicios.',
+                          'Tu cuenta aún no está habilitada para atender '
+                          'servicios. Administración debe asignarte la '
+                          'función Bombero o Maquinista.',
                           style: TextStyle(color: ColoresApp.atenuado),
                         );
                       }
-                      final asignados = repositorio.asignadosA(unidad);
+                      final asignados = repositorio.asignadosAUsuario(usuario);
                       final activos = asignados
                           .where((reporte) => !reporte.cerrado)
                           .toList();
@@ -100,7 +100,7 @@ class PantallaPanelCampo extends StatelessWidget {
                         children: [
                           if (activos.isEmpty)
                             Text(
-                              'No hay servicios activos para $unidad.',
+                              'No tienes servicios activos asignados.',
                               style: const TextStyle(
                                 color: ColoresApp.atenuado,
                               ),
@@ -131,7 +131,7 @@ class PantallaPanelCampo extends StatelessWidget {
                               ),
                               child: _FilaHistorial(
                                 titulo:
-                                    '${reporte.folioVisible} · ${reporte.subcategoria}',
+                                    '${reporte.referenciaVisible} · ${reporte.subcategoria}',
                                 subtitulo: reporte.categoria,
                               ),
                             ),
@@ -183,7 +183,7 @@ class _TarjetaReporteCampo extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${reporte.folioVisible} · ${reporte.subcategoria}',
+                    '${reporte.referenciaVisible} · ${reporte.subcategoria}',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,

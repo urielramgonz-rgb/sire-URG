@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../datos/acceso_supabase.dart';
 import '../datos/autenticacion.dart';
-import '../modelos/usuario.dart';
 import '../tema/colores_app.dart';
 import 'pantalla_panel_central.dart';
 import 'pantalla_panel_campo.dart';
+import 'pantalla_panel_conectado.dart';
+import 'pantalla_administrar_personal.dart';
 import 'pantalla_registro.dart';
 import 'pantalla_seguridad.dart';
 
 class PantallaLogin extends StatefulWidget {
-  const PantallaLogin({super.key});
+  const PantallaLogin({super.key, this.accesoSupabase});
+
+  final AccesoSupabase? accesoSupabase;
 
   @override
   State<PantallaLogin> createState() => _PantallaLoginState();
@@ -18,6 +22,7 @@ class PantallaLogin extends StatefulWidget {
 class _PantallaLoginState extends State<PantallaLogin> {
   final _usuarioController = TextEditingController();
   final _pinController = TextEditingController();
+  bool _enviando = false;
 
   @override
   void dispose() {
@@ -47,10 +52,50 @@ class _PantallaLoginState extends State<PantallaLogin> {
       return;
     }
 
-    final Widget destino = usuario.rol == RolUsuario.central
+    final Widget destino = usuario.puedeCrearServicios
         ? const PantallaPanelCentral()
+        : usuario.puedeAdministrarPersonal
+        ? const PantallaAdministrarPersonal()
         : const PantallaPanelCampo();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => destino));
+  }
+
+  Future<void> _ingresar() async {
+    final acceso = widget.accesoSupabase;
+    if (acceso == null) {
+      _iniciarSesion();
+      return;
+    }
+    if (_enviando) return;
+    setState(() => _enviando = true);
+    try {
+      final solicitud = acceso.iniciarSesion(
+        _usuarioController.text,
+        _pinController.text,
+      );
+      _pinController.clear();
+      final sesion = await solicitud;
+      if (!mounted) {
+        await acceso.cerrarSesion(sesion);
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) =>
+              PantallaPanelConectado(acceso: acceso, sesion: sesion),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final mensaje = error is ErrorAccesoSupabase
+          ? error.mensaje
+          : 'No se pudo conectar con Supabase. Intenta de nuevo.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(mensaje), backgroundColor: ColoresApp.rojo),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
   }
 
   @override
@@ -76,7 +121,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     _CajaEntrada(
                       controlador: _pinController,
                       ocultar: true,
-                      alEnviar: _iniciarSesion,
+                      longitud: widget.accesoSupabase == null
+                          ? Autenticacion.longitudPin
+                          : AccesoSupabase.longitudPin,
+                      alEnviar: _ingresar,
                     ),
                     const SizedBox(height: 28),
                     ElevatedButton(
@@ -88,57 +136,59 @@ class _PantallaLoginState extends State<PantallaLogin> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: _iniciarSesion,
-                      child: const Text(
-                        'INGRESAR',
-                        style: TextStyle(
+                      onPressed: _enviando ? null : _ingresar,
+                      child: Text(
+                        _enviando ? 'INGRESANDO…' : 'INGRESAR',
+                        style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const PantallaSeguridad(),
+                    if (widget.accesoSupabase == null) ...[
+                      const SizedBox(height: 10),
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PantallaSeguridad(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.lock_reset_outlined),
+                        label: const Text('Cambiar PIN'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: ColoresApp.azulMarino,
                         ),
                       ),
-                      icon: const Icon(Icons.lock_reset_outlined),
-                      label: const Text('Cambiar PIN'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: ColoresApp.azulMarino,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const PantallaRegistro(),
+                      const SizedBox(height: 4),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PantallaRegistro(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.person_add_alt_1_outlined),
+                        label: const Text('CREAR CUENTA'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: ColoresApp.azulMarino,
+                          minimumSize: const Size.fromHeight(50),
+                          side: const BorderSide(color: ColoresApp.azulMarino),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
-                      icon: const Icon(Icons.person_add_alt_1_outlined),
-                      label: const Text('CREAR CUENTA'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: ColoresApp.azulMarino,
-                        minimumSize: const Size.fromHeight(50),
-                        side: const BorderSide(color: ColoresApp.azulMarino),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Cuentas de demostración: urielrg / 1234 '
+                        'y juan.gonzalez / 5678',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: ColoresApp.atenuado,
+                          fontSize: 12,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Cuentas de demostración: urielrg / 1234 '
-                      'y juan.gonzalez / 5678',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: ColoresApp.atenuado,
-                        fontSize: 12,
-                      ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -221,11 +271,13 @@ class _EtiquetaCampo extends StatelessWidget {
 class _CajaEntrada extends StatelessWidget {
   final TextEditingController controlador;
   final bool ocultar;
+  final int? longitud;
   final VoidCallback? alEnviar;
 
   const _CajaEntrada({
     required this.controlador,
     this.ocultar = false,
+    this.longitud,
     this.alEnviar,
   });
 
@@ -237,7 +289,7 @@ class _CajaEntrada extends StatelessWidget {
       autocorrect: false,
       enableSuggestions: !ocultar,
       keyboardType: ocultar ? TextInputType.number : TextInputType.text,
-      maxLength: ocultar ? 4 : null,
+      maxLength: longitud,
       onSubmitted: alEnviar == null ? null : (_) => alEnviar!(),
       style: const TextStyle(fontSize: 18, color: ColoresApp.tinta),
       decoration: InputDecoration(

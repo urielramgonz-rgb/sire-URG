@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../modelos/entrada_bitacora.dart';
+import '../modelos/configuracion_campos_alerta.dart';
 import '../modelos/enums.dart';
 import '../modelos/reporte_servicio.dart';
 import '../modelos/usuario.dart';
@@ -56,6 +57,12 @@ class ReportesRepositorio extends ChangeNotifier {
         .toList(),
   );
 
+  /// Servicios destinados a una cuenta de Campo, aunque la unidad cambie
+  /// entre reportes.
+  List<ReporteServicio> asignadosAUsuario(Usuario usuario) => List.unmodifiable(
+    _reportes.where((reporte) => reporte.incluyePersonal(usuario)),
+  );
+
   String crearId() => 'nuevo-${_siguienteId++}';
 
   bool contieneFolio(String folio) {
@@ -66,13 +73,68 @@ class ReportesRepositorio extends ChangeNotifier {
     );
   }
 
-  bool agregar(ReporteServicio reporte, {Usuario? creadoPor}) {
-    if (contieneFolio(reporte.folio)) return false;
-    _reportes.add(reporte);
+  bool actualizarFolioC4({
+    required String id,
+    required String folio,
+    required Usuario? usuario,
+  }) {
+    if (usuario == null || !usuario.puedeCrearServicios) return false;
+    final indice = _reportes.indexWhere((reporte) => reporte.id == id);
+    if (indice < 0) return false;
+
+    final nuevoFolio = folio.trim();
+    if (nuevoFolio.isEmpty) return false;
+    final normalizado = nuevoFolio.toLowerCase();
+    final duplicado = _reportes.any(
+      (reporte) =>
+          reporte.id != id && reporte.folio.trim().toLowerCase() == normalizado,
+    );
+    if (duplicado) return false;
+
+    final reporte = _reportes[indice];
+    _reportes[indice] = reporte.conFolio(nuevoFolio);
     _bitacora.registrar(
-      usuario: creadoPor?.nombre ?? 'Sistema',
+      usuario: usuario.nombre,
+      accion: AccionBitacora.datosEmergenciaActualizados,
+      detalle: 'Folio C4 registrado: $nuevoFolio',
+      servicioId: id,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  bool agregar(ReporteServicio reporte, {required Usuario creadoPor}) {
+    if (!creadoPor.puedeCrearServicios ||
+        porId(reporte.id) != null ||
+        contieneFolio(reporte.folio)) {
+      return false;
+    }
+    final fecha =
+        (reporte.cronologia
+                    .where(
+                      (evento) =>
+                          evento.estatus == EstatusServicio.reporteRegistrado,
+                    )
+                    .firstOrNull
+                    ?.marcadoEn ??
+                DateTime.now())
+            .toLocal();
+    final mes = '${fecha.year}-${fecha.month.toString().padLeft(2, '0')}';
+    var ultimo = 0;
+    for (final anterior in _reportes) {
+      final folio = anterior.folioSire;
+      if (folio == null || !folio.startsWith('$mes-')) continue;
+      final numero = int.tryParse(folio.substring(mes.length + 1)) ?? 0;
+      if (numero > ultimo) ultimo = numero;
+    }
+    if (ultimo >= 999) return false;
+    final folioSire = '$mes-${(ultimo + 1).toString().padLeft(3, '0')}';
+    final registrado = reporte.conFolioSire(folioSire);
+    _reportes.add(registrado);
+    _bitacora.registrar(
+      usuario: creadoPor.nombre,
       accion: AccionBitacora.altaServicio,
-      detalle: '${reporte.folioVisible} · ${reporte.categoria}',
+      detalle: '${registrado.referenciaVisible} · ${reporte.categoria}',
       servicioId: reporte.id,
     );
     notifyListeners();
@@ -89,8 +151,15 @@ class ReportesRepositorio extends ChangeNotifier {
     if (indice < 0) return false;
 
     final reporte = _reportes[indice];
-    if (reporte.categoria != 'INCENDIO' ||
-        reporte.subcategoria != 'Industrial') {
+    final esIncendioIndustrial =
+        reporte.categoria == 'INCENDIO' && reporte.subcategoria == 'Industrial';
+    final permiteEditarPersonas =
+        ConfiguracionSeccionPersonas.para(
+          reporte.categoria,
+          reporte.subcategoria,
+        ) !=
+        null;
+    if (!esIncendioIndustrial && !permiteEditarPersonas) {
       return false;
     }
 
@@ -107,7 +176,7 @@ class ReportesRepositorio extends ChangeNotifier {
 
   /// Registra un tiempo del servicio con la hora real del dispositivo.
   ///
-  /// Reglas: solo personal de Campo activo con la unidad asignada; los
+  /// Reglas: solo personal de Campo activo incluido en la tripulación; los
   /// tiempos se marcan en orden; cada uno se marca una sola vez; un servicio
   /// finalizado ya no se modifica. Devuelve null si se registró o el mensaje
   /// con el motivo del rechazo.
@@ -121,8 +190,7 @@ class ReportesRepositorio extends ChangeNotifier {
     if (indice < 0) return 'No se encontró el servicio.';
     final reporte = _reportes[indice];
 
-    if (!usuario.canTakeService() ||
-        !reporte.unidadesAsignadas.contains(usuario.unidad)) {
+    if (!usuario.canTakeService() || !reporte.incluyePersonal(usuario)) {
       return 'No tienes permiso para registrar tiempos de este servicio.';
     }
     if (reporte.cerrado) {
@@ -141,10 +209,14 @@ class ReportesRepositorio extends ChangeNotifier {
           'registrado (${formatearHora(previa)}). Revisa la hora del teléfono.';
     }
 
+    final unidadesDelUsuario = reporte.unidadesDePersonal(usuario);
+    final detalleUnidad = unidadesDelUsuario.isEmpty
+        ? 'Personal ${usuario.nombre}'
+        : 'Unidad ${unidadesDelUsuario.join(', ')}';
     final nueva = [
       for (final evento in reporte.cronologia)
         if (evento.estatus == estatus)
-          evento.marcar(ahora, 'Unidad ${usuario.unidad}')
+          evento.marcar(ahora, detalleUnidad)
         else
           evento,
     ];
@@ -161,31 +233,42 @@ class ReportesRepositorio extends ChangeNotifier {
     return null;
   }
 
-  void actualizarDatosServicio({
+  bool actualizarDatosServicio({
     required String id,
     required String eventos,
     required List<String> corporaciones,
     required List<UnidadApoyoReporte> unidades,
     required String cierre,
+    required Usuario usuario,
   }) {
     final indice = _reportes.indexWhere((reporte) => reporte.id == id);
-    if (indice < 0) return;
+    if (indice < 0) return false;
 
-    _reportes[indice] = _reportes[indice].actualizarDatosServicio(
+    final reporte = _reportes[indice];
+    if (!usuario.canTakeService() || !reporte.incluyePersonal(usuario)) {
+      return false;
+    }
+
+    _reportes[indice] = reporte.actualizarDatosServicio(
       eventos: eventos,
       corporaciones: corporaciones,
       unidades: unidades,
       cierre: cierre,
     );
     notifyListeners();
+    return true;
   }
 
-  bool publicarDatosServicio(String id, {Usuario? usuario}) {
+  bool publicarDatosServicio(String id, {required Usuario usuario}) {
     final reporte = porId(id);
-    if (reporte == null) return false;
+    if (reporte == null ||
+        !usuario.canTakeService() ||
+        !reporte.incluyePersonal(usuario)) {
+      return false;
+    }
     _versionesPublicadas[id] = reporte.datosServicio;
     _bitacora.registrar(
-      usuario: usuario?.nombre ?? 'Campo',
+      usuario: usuario.nombre,
       accion: AccionBitacora.reporteEnviado,
       detalle: reporte.folioVisible,
       servicioId: id,
@@ -211,7 +294,7 @@ class ReportesRepositorio extends ChangeNotifier {
           EventoCronologia(
             estatus: estatus,
             marcadoEn: ahora.subtract(Duration(minutes: minutos)),
-            detalle: estatus == EstatusServicio.alertaEnviada
+            detalle: estatus == EstatusServicio.reporteRegistrado
                 ? 'Central'
                 : 'Unidad $unidad',
           ),
@@ -262,14 +345,15 @@ class ReportesRepositorio extends ChangeNotifier {
         ),
       ],
       cierreServicio: 'Pendiente. La atención continúa y aún no se ha registrado el resultado final.',
-      prioridad: PrioridadServicio.alta,
       personal: const [
         PersonalReporte(
+          usuarioId: 'andres.romo',
           nombre: 'Andres Romo',
           funcion: 'Maquinista',
           unidad: 'BYP01',
         ),
         PersonalReporte(
+          usuarioId: 'juan.gonzalez',
           nombre: 'Juan González',
           funcion: 'Jefe de servicio',
           unidad: 'BYP01',
@@ -277,7 +361,7 @@ class ReportesRepositorio extends ChangeNotifier {
       ],
       apoyoExterno: 'Cruz Roja',
       cronologia: _linea('BYP01', const {
-        EstatusServicio.alertaEnviada: 60,
+        EstatusServicio.reporteRegistrado: 60,
         EstatusServicio.salidaBase: 58,
         EstatusServicio.llegadaLugar: 45,
         EstatusServicio.inicioAtencion: 42,
@@ -315,14 +399,15 @@ class ReportesRepositorio extends ChangeNotifier {
       estadoUnidadesApoyo: 'Pendiente de información de Campo.',
       estadoTripulacionApoyo: 'Pendiente de información de Campo.',
       cierreServicio: 'Pendiente',
-      prioridad: PrioridadServicio.media,
       personal: const [
         PersonalReporte(
+          usuarioId: 'andres.romo',
           nombre: 'Andres Romo',
           funcion: 'Maquinista',
           unidad: 'BYP02',
         ),
         PersonalReporte(
+          usuarioId: 'juan.gonzalez',
           nombre: 'Juan González',
           funcion: 'Jefe de servicio',
           unidad: 'BYP02',
@@ -330,7 +415,7 @@ class ReportesRepositorio extends ChangeNotifier {
       ],
       apoyoExterno: 'No especificado',
       cronologia: _linea('BYP02', const {
-        EstatusServicio.alertaEnviada: 12,
+        EstatusServicio.reporteRegistrado: 12,
         EstatusServicio.salidaBase: 9,
       }),
     ),
@@ -366,21 +451,22 @@ class ReportesRepositorio extends ChangeNotifier {
       estadoUnidadesApoyo: 'No hay unidades externas confirmadas.',
       estadoTripulacionApoyo: 'No hay tripulantes externos confirmados.',
       cierreServicio: 'Pendiente',
-      prioridad: PrioridadServicio.alta,
       personal: const [
         PersonalReporte(
+          usuarioId: 'andres.romo',
           nombre: 'Andres Romo',
           funcion: 'Maquinista',
           unidad: 'BYP04',
         ),
         PersonalReporte(
+          usuarioId: 'juan.gonzalez',
           nombre: 'Juan González',
           funcion: 'Jefe de servicio',
           unidad: 'BYP04',
         ),
       ],
       apoyoExterno: 'No especificado',
-      cronologia: _linea('BYP04', const {EstatusServicio.alertaEnviada: 7}),
+      cronologia: _linea('BYP04', const {EstatusServicio.reporteRegistrado: 7}),
     ),
     ReporteServicio(
       id: 'demo-0157',
@@ -422,14 +508,15 @@ class ReportesRepositorio extends ChangeNotifier {
       estadoUnidadesApoyo: 'No hay unidades externas confirmadas.',
       estadoTripulacionApoyo: 'No hay tripulantes externos confirmados.',
       cierreServicio: 'Pendiente',
-      prioridad: PrioridadServicio.alta,
       personal: const [
         PersonalReporte(
+          usuarioId: 'andres.romo',
           nombre: 'Andres Romo',
           funcion: 'Maquinista',
           unidad: 'BYP05',
         ),
         PersonalReporte(
+          usuarioId: 'juan.gonzalez',
           nombre: 'Juan González',
           funcion: 'Jefe de servicio',
           unidad: 'BYP05',
@@ -437,7 +524,7 @@ class ReportesRepositorio extends ChangeNotifier {
       ],
       apoyoExterno: 'No especificado',
       cronologia: _linea('BYP05', const {
-        EstatusServicio.alertaEnviada: 20,
+        EstatusServicio.reporteRegistrado: 20,
         EstatusServicio.salidaBase: 16,
         EstatusServicio.llegadaLugar: 5,
       }),

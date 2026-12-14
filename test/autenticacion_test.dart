@@ -31,7 +31,7 @@ void main() {
     });
 
     test('normaliza mayúsculas y espacios del nombre de usuario', () {
-      expect(auth.verificar('  URIEL.RAMIREZ ', '1234').exitoso, isTrue);
+      expect(auth.verificar('  URIELRG ', '1234').exitoso, isTrue);
       expect(auth.verificar('Uriel Ramírez', '1234').exitoso, isFalse);
     });
 

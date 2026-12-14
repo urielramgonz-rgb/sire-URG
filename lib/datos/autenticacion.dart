@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../modelos/entrada_bitacora.dart';
+import '../modelos/funcion_operativa.dart';
 import '../modelos/usuario.dart';
 import 'repositorio_bitacora.dart';
 
@@ -53,6 +54,7 @@ class Autenticacion extends ChangeNotifier {
       telefono: '5550000001',
       nombre: 'Uriel Ramírez',
       rol: RolUsuario.central,
+      rolesAdicionales: {RolUsuario.administrador},
     ),
     const Usuario(
       nombreUsuario: 'juan.gonzalez',
@@ -60,6 +62,7 @@ class Autenticacion extends ChangeNotifier {
       telefono: '5550000002',
       nombre: 'Juan González',
       rol: RolUsuario.campo,
+      funciones: {FuncionOperativa.bombero},
       unidad: 'BYP01',
     ),
     const Usuario(
@@ -68,6 +71,7 @@ class Autenticacion extends ChangeNotifier {
       telefono: '5550000003',
       nombre: 'Andrés Romo',
       rol: RolUsuario.campo,
+      funciones: {FuncionOperativa.maquinista},
       unidad: 'BYP02',
     ),
     const Usuario(
@@ -102,6 +106,54 @@ class Autenticacion extends ChangeNotifier {
   Usuario? _usuarioActual;
 
   Usuario? get usuarioActual => _usuarioActual;
+
+  /// Cuentas activas de Campo disponibles para la guardia temporal.
+  List<Usuario> get usuariosCampoRegistrados => List.unmodifiable(
+    _usuarios.where(
+      (usuario) => usuario.tieneRol(RolUsuario.campo),
+    ),
+  );
+
+  List<Usuario> get usuariosCampoActivos => List.unmodifiable(
+    usuariosCampoRegistrados.where((usuario) => usuario.canTakeService()),
+  );
+
+  /// Administración asigna funciones operativas a las cuentas de Campo.
+  bool asignarFuncionesOperativas({
+    required String nombreUsuario,
+    required Set<FuncionOperativa> funciones,
+    required Usuario? administrador,
+  }) {
+    if (administrador?.puedeAdministrarPersonal != true) return false;
+    const funcionesPermitidas = {
+      FuncionOperativa.bombero,
+      FuncionOperativa.maquinista,
+    };
+    if (!funcionesPermitidas.containsAll(funciones)) return false;
+
+    final indice = _usuarios.indexWhere(
+      (usuario) =>
+          Usuario.normalizar(usuario.nombreUsuario) ==
+          Usuario.normalizar(nombreUsuario),
+    );
+    if (indice < 0 || !_usuarios[indice].tieneRol(RolUsuario.campo)) {
+      return false;
+    }
+
+    final actualizado = _usuarios[indice].conFuncionesOperativas(funciones);
+    _usuarios[indice] = actualizado;
+    if (_usuarioActual?.nombreUsuario == actualizado.nombreUsuario) {
+      _usuarioActual = actualizado;
+    }
+    _bitacora.registrar(
+      usuario: administrador!.nombre,
+      accion: AccionBitacora.funcionesPersonalActualizadas,
+      detalle: 'Funciones de ${actualizado.nombre}: '
+          '${funciones.isEmpty ? 'Sin asignar' : funciones.map((funcion) => funcion.etiqueta).join(', ')}',
+    );
+    notifyListeners();
+    return true;
+  }
 
   Usuario? _buscar(String nombreUsuario) {
     final buscado = Usuario.normalizar(nombreUsuario);

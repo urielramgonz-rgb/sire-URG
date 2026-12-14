@@ -137,7 +137,9 @@ class _PantallaFormularioServicioState
     _notificar('Se agregó un campo para tripulante.');
   }
 
-  void _guardarBorrador() {
+  bool _guardarBorrador() {
+    final usuario = Autenticacion.instancia.usuarioActual;
+    if (usuario == null) return false;
     final nombresCorporaciones = [
       for (final corporacion in _corporaciones)
         if (_corporacionesSeleccionadas.contains(corporacion.nombre))
@@ -159,12 +161,13 @@ class _PantallaFormularioServicioState
               ]),
             ),
     ];
-    _repositorio.actualizarDatosServicio(
+    return _repositorio.actualizarDatosServicio(
       id: widget.reporte.id,
       eventos: _eventosController.text,
       corporaciones: nombresCorporaciones,
       unidades: unidades,
       cierre: _cierreController.text,
+      usuario: usuario,
     );
   }
 
@@ -218,11 +221,19 @@ class _PantallaFormularioServicioState
 
   void _enviarReporte() {
     _guardarBorrador();
+    final usuario = Autenticacion.instancia.usuarioActual;
+    if (usuario == null) {
+      _notificar('Inicia sesión con una cuenta de Campo autorizada.');
+      return;
+    }
     if (!_repositorio.publicarDatosServicio(
       widget.reporte.id,
-      usuario: Autenticacion.instancia.usuarioActual,
+      usuario: usuario,
     )) {
-      _notificar('No se encontró el reporte para enviar.');
+      _notificar(
+        'No se pudo enviar. Verifica que tu cuenta tenga función '
+        'Bombero o Maquinista y esté asignada a este servicio.',
+      );
       return;
     }
     ScaffoldMessenger.of(context)
@@ -244,7 +255,7 @@ class _PantallaFormularioServicioState
         child: Column(
           children: [
             BarraSuperiorSire(
-              titulo: 'Servicio ${_reporteActual.folioVisible}',
+              titulo: 'Servicio ${_reporteActual.referenciaVisible}',
               mostrarAtras: true,
               widgetFinal: BotonBarraSuperior(
                 etiqueta: 'Ver reporte',
