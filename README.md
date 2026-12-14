@@ -422,7 +422,77 @@ SIRE se encuentra en una etapa de desarrollo funcional y validación.
 
 ## Capturas de pantalla
 
-Las capturas de la versión actual se incorporarán una vez obtenidas con datos de demostración. Se organizarán por módulos: autenticación, Administración, Central, guardia, emergencias, Campo, tiempos, informes, validación, sincronización y PDF.
+Capturas de la versión actual de SIRE en Android. Todas las personas, direcciones, teléfonos y registros mostrados corresponden a **datos ficticios de demostración**.
+
+### Acceso y paneles
+
+Inicio de sesión y consulta de servicios desde Central y Campo.
+
+<table>
+  <tr>
+    <th align="center">Inicio de sesión</th>
+    <th align="center">Panel de Central</th>
+    <th align="center">Panel de Campo</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/capturas/01_inicio_sesion.webp"><img src="docs/capturas/01_inicio_sesion.webp" alt="Inicio de sesión" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/02_panel_central.webp"><img src="docs/capturas/02_panel_central.webp" alt="Panel de Central" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/12_panel_campo.webp"><img src="docs/capturas/12_panel_campo.webp" alt="Panel de Campo" width="225"></a></td>
+  </tr>
+</table>
+
+### Registro de una emergencia
+
+Clasificación del servicio, formulario dinámico y ubicación.
+
+<table>
+  <tr>
+    <th align="center">Tipo de emergencia</th>
+    <th align="center">Detalles de la emergencia</th>
+    <th align="center">Ubicación</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/capturas/03_tipo_emergencia.webp"><img src="docs/capturas/03_tipo_emergencia.webp" alt="Tipo de emergencia" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/04_detalles_emergencia.webp"><img src="docs/capturas/04_detalles_emergencia.webp" alt="Detalles de la emergencia" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/05_ubicacion.webp"><img src="docs/capturas/05_ubicacion.webp" alt="Ubicación" width="225"></a></td>
+  </tr>
+</table>
+
+### Datos del reportante y asignación
+
+Captura del reportante, selección de unidades y asignación de responsables.
+
+<table>
+  <tr>
+    <th align="center">Datos del reportante</th>
+    <th align="center">Selección de unidades</th>
+    <th align="center">Tripulación</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/capturas/06_reportante.webp"><img src="docs/capturas/06_reportante.webp" alt="Datos del reportante" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/07_unidades.webp"><img src="docs/capturas/07_unidades.webp" alt="Selección de unidades" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/08_tripulacion.webp"><img src="docs/capturas/08_tripulacion.webp" alt="Tripulación" width="225"></a></td>
+  </tr>
+</table>
+
+### Confirmación y seguimiento
+
+Revisión del reporte y consulta de los tiempos de la unidad desde Central.
+
+<table>
+  <tr>
+    <th align="center">Resumen de la alerta</th>
+    <th align="center">Confirmación del reporte</th>
+    <th align="center">Seguimiento desde Central</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/capturas/09_resumen_alerta.webp"><img src="docs/capturas/09_resumen_alerta.webp" alt="Resumen de la alerta" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/10_confirmacion.webp"><img src="docs/capturas/10_confirmacion.webp" alt="Confirmación del reporte" width="225"></a></td>
+    <td align="center"><a href="docs/capturas/11_seguimiento_central.webp"><img src="docs/capturas/11_seguimiento_central.webp" alt="Seguimiento desde Central" width="225"></a></td>
+  </tr>
+</table>
+
+Las imágenes documentan la interfaz y el flujo mostrado; no sustituyen las pruebas físicas de sincronización ni la validación con usuarios.
 
 Las capturas de la versión anterior se conservan en el [historial del README](https://github.com/urielramgonz-rgb/sire-URG/blob/d6a389b/README.md).
 
